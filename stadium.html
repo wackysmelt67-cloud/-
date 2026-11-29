@@ -1,0 +1,120 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1e32">
+<title>ヨゼフ栄冠ナイン｜3D球場試作</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#071421;color:#fff}#scene{position:fixed;inset:0}canvas{display:block;width:100%;height:100%}.top{position:fixed;top:0;left:0;right:0;padding:16px 18px;display:flex;align-items:flex-start;justify-content:space-between;gap:12px;background:linear-gradient(#06111edb,transparent);pointer-events:none}.brand{pointer-events:auto}.brand h1{font-size:clamp(17px,3vw,25px);margin:0;letter-spacing:.04em}.brand p{margin:4px 0 0;color:#b9cddd;font-size:12px}.chip{display:inline-block;margin-top:8px;padding:5px 9px;border:1px solid #ffffff2b;border-radius:99px;background:#0b2337b8;color:#d8e8f5;font-size:11px}.buttons{display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end;pointer-events:auto}.buttons button{font:inherit;font-size:13px;font-weight:700;color:#fff;background:#102c45e8;border:1px solid #ffffff30;border-radius:11px;padding:10px 13px;cursor:pointer;backdrop-filter:blur(8px)}.buttons button.active{background:#e8f2fb;color:#102c45}.bottom{position:fixed;left:14px;right:14px;bottom:14px;display:flex;justify-content:space-between;align-items:end;gap:10px;pointer-events:none}.info{max-width:min(460px,70vw);padding:12px 14px;border:1px solid #ffffff22;border-radius:14px;background:#081a2bd9;backdrop-filter:blur(9px);font-size:12px;color:#c5d7e7;line-height:1.55}.info strong{display:block;font-size:14px;color:#fff;margin-bottom:3px}.hint{font-size:11px;color:#9db4c8;text-align:right;max-width:190px}.loading{position:fixed;inset:0;display:grid;place-items:center;background:#071421;color:#d9e9f7;z-index:5;text-align:center;padding:24px}.loading small{display:block;color:#8da8be;margin-top:8px}.error{color:#ffcfca}@media(max-width:600px){.top{padding:12px}.buttons{gap:5px}.buttons button{padding:9px 10px;font-size:12px}.bottom{left:10px;right:10px;bottom:10px}.info{max-width:75vw;padding:10px 12px}.hint{font-size:10px}}
+</style>
+</head>
+<body>
+<div id="scene"></div>
+<div class="loading" id="loading"><div>ヨゼフ栄冠ナイン<br>3D球場を準備中…<small>読み込みに少し時間がかかる場合があります</small></div></div>
+<header class="top">
+  <div class="brand"><h1>⚾ ヨゼフ栄冠ナイン</h1><p>3D球場・選手モデル試作</p><span class="chip">2〜3頭身キャラクター / 監督視点</span></div>
+  <div class="buttons"><button id="broadcast" class="active">試合全体</button><button id="topview">真上視点</button><button id="reset">視点リセット</button></div>
+</header>
+<div class="bottom"><div class="info"><strong>球場プレビュー</strong>本格的な球場の雰囲気と、2〜3頭身の選手モデルを確認するための試作画面です。選手はまだ自動で動きません。</div><div class="hint">マウス / タッチ：視点を回転<br>スクロール / ピンチ：ズーム</div></div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
+const root=document.getElementById('scene');
+const scene=new THREE.Scene();scene.background=new THREE.Color(0x91b9d8);scene.fog=new THREE.Fog(0x91b9d8,115,230);
+const camera=new THREE.PerspectiveCamera(42,innerWidth/innerHeight,.1,500);camera.position.set(0,76,105);
+const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;root.appendChild(renderer.domElement);
+const controls=new OrbitControls(camera,renderer.domElement);controls.target.set(0,5,0);controls.enableDamping=true;controls.dampingFactor=.06;controls.maxPolarAngle=Math.PI*.47;controls.minDistance=32;controls.maxDistance=175;
+scene.add(new THREE.HemisphereLight(0xd9ecff,0x2b4c30,2.1));const sun=new THREE.DirectionalLight(0xfff1d6,3.2);sun.position.set(-55,95,42);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-100;sun.shadow.camera.right=100;sun.shadow.camera.top=100;sun.shadow.camera.bottom=-100;scene.add(sun);
+const mat=(color,roughness=.82)=>new THREE.MeshStandardMaterial({color,roughness});
+const grass=mat(0x287b3c),stripe1=mat(0x328b43),stripe2=mat(0x247337),dirt=mat(0xb87543),clay=mat(0xc98b56),chalk=mat(0xf6f2dc),navy=mat(0x142b4a),white=mat(0xf4f5f1),skin=mat(0xf0bd91),dark=mat(0x17202b),capmat=mat(0x10233f),gold=mat(0xd5ae56),seatA=mat(0x173d60),seatB=mat(0x285878),seatC=mat(0x345e76),concrete=mat(0x687a88),screenmat=new THREE.MeshStandardMaterial({color:0x102238,emissive:0x153b5b,emissiveIntensity:.65});
+function mesh(geo,material,x,y,z,parent=scene){const m=new THREE.Mesh(geo,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function box(x,y,z,sx,sy,sz,material,parent=scene){return mesh(new THREE.BoxGeometry(sx,sy,sz),material,x,y,z,parent)}
+function cylinder(x,y,z,r1,r2,h,material,parent=scene,segments=16){return mesh(new THREE.CylinderGeometry(r1,r2,h,segments),material,x,y,z,parent)}
+// field base
+box(0,-1.2,0,230,2.4,230,mat(0x36505e));box(0,0,0,190,.5,190,mat(0x3d7047));
+// Outfield grass mowing stripes in a broad diamond field
+for(let i=0;i<12;i++){const z=-64+i*11;const width=140-Math.abs(z)*.78;const m=mesh(new THREE.PlaneGeometry(width,10.8),i%2?stripe1:stripe2,0,.28,z);m.rotation.x=-Math.PI/2;}
+// field dirt infield diamond
+const diamond=mesh(new THREE.ShapeGeometry((()=>{const s=new THREE.Shape();s.moveTo(0,0);s.lineTo(27,27);s.lineTo(0,54);s.lineTo(-27,27);s.closePath();return s})()),dirt,0,.34,0);diamond.rotation.x=-Math.PI/2;diamond.position.set(0,.34,0);
+// base paths and bases; home at near end z=27
+const basePath=mesh(new THREE.PlaneGeometry(38,38),clay,0,.38,27);basePath.rotation.x=-Math.PI/2;
+// circular mound
+cylinder(0,.7,0,5.5,5.5,.75,clay);cylinder(0,1.1,0,1.05,1.05,.18,dirt);
+// plate, bases
+const plate=mesh(new THREE.ShapeGeometry((()=>{const s=new THREE.Shape();s.moveTo(-1.3,0);s.lineTo(1.3,0);s.lineTo(1.3,1.1);s.lineTo(0,2.1);s.lineTo(-1.3,1.1);s.closePath();return s})()),chalk,0,.55,27);plate.rotation.x=-Math.PI/2;
+for(const [x,z] of [[0,0],[27,27],[0,54],[-27,27]]){box(x,.65,z,1.9,.35,1.9,chalk)}
+// foul lines, baseline lines
+function line(points,color=0xf5efd8,r=.12){const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));mesh(new THREE.TubeGeometry(curve,Math.max(16,points.length*8),r,6,false),mat(color));}
+line([[0,.55,28],[0,.55,54],[27,.55,27]],0xf4eedc,.1);line([[0,.55,28],[0,.55,54],[-27,.55,27]],0xf4eedc,.1);
+// outfield warning track and fence curve from foul lines around outfield
+const fencePts=[];for(let i=0;i<=50;i++){const a=Math.PI+(Math.PI*i/50);fencePts.push([68*Math.cos(a),2.5,68*Math.sin(a)-2]);}line(fencePts,0x1d3447,.22);
+for(let i=0;i<=50;i+=2){const [x,y,z]=fencePts[i];cylinder(x,2.3,z,.12,.12,4.2,navy);}
+// foul poles
+for(const x of [-68,68]){cylinder(x,13,0,.22,.22,26,gold);box(x,25,0,.55,1,.55,gold)}
+// stadium bowl elliptical rows of seating around outside, open toward field center
+for(let row=0;row<8;row++){
+ const radius=79+row*3.1;const height=5.4+row*1.65;const color=row%3===0?seatA:row%3===1?seatB:seatC;
+ for(let seg=0;seg<48;seg++){
+  const a=seg/48*Math.PI*2;const x=Math.cos(a)*radius,z=Math.sin(a)*radius-4;
+  const b=box(x,height,z,7.8,1.25,3.2,color);b.rotation.y=-a;
+ }
+}
+// concourse bands / roof supports
+for(let row=0;row<2;row++){const r=104+row*4;const y=18+row*3;const pts=[];for(let i=0;i<=80;i++){const a=i/80*Math.PI*2;pts.push([Math.cos(a)*r,y,Math.sin(a)*r-4]);}line(pts,0xb6c5ce,.65)}
+for(let i=0;i<16;i++){const a=i/16*Math.PI*2;const x=Math.cos(a)*103,z=Math.sin(a)*103-4;cylinder(x,10,z,.65,.85,20,concrete);}
+// crowd: tiny colored seats/people sprinkled across lower and upper stands
+const crowdMats=[mat(0xe6e9e9),mat(0xe0b34e),mat(0x9e3d4c),mat(0x2f78a3),mat(0x447e53),mat(0xeeeecc),mat(0x6d5aa5)];
+const crowdCounts=crowdMats.map(()=>0);const crowdInstances=crowdMats.map(m=>new THREE.InstancedMesh(new THREE.BoxGeometry(.48,.75,.45),m,7*110));crowdInstances.forEach(o=>{o.castShadow=false;o.receiveShadow=false;scene.add(o)});const dummy=new THREE.Object3D();for(let row=0;row<7;row++){const radius=80+row*3.1;const y=6.2+row*1.65;for(let i=0;i<110;i++){const a=Math.random()*Math.PI*2;const x=Math.cos(a)*radius,z=Math.sin(a)*radius-4;const k=Math.floor(Math.random()*crowdMats.length),idx=crowdCounts[k]++;dummy.position.set(x,y+Math.random()*.5,z);dummy.rotation.set(0,-a,0);dummy.updateMatrix();crowdInstances[k].setMatrixAt(idx,dummy.matrix);}}crowdInstances.forEach((o,k)=>{o.count=crowdCounts[k];o.instanceMatrix.needsUpdate=true});
+// dugouts
+for(const side of [-1,1]){const d=box(side*22,1.1,34,14,2.2,5,navy);box(side*22,2.3,34,14,.25,5,gold);}
+// scoreboard beyond center field
+box(0,22,-86,28,14,2,navy);box(0,22,-84.8,24,10,.35,screenmat);box(0,29,-84.5,23,.4,.35,gold);box(0,15,-84.5,23,.4,.35,gold);
+// score text canvas
+const c=document.createElement('canvas');c.width=1024;c.height=420;const ctx=c.getContext('2d');ctx.fillStyle='#0b1e32';ctx.fillRect(0,0,1024,420);ctx.fillStyle='#e8f2fb';ctx.font='bold 92px sans-serif';ctx.textAlign='center';ctx.fillText('JOSEPH STADIUM',512,145);ctx.font='bold 68px sans-serif';ctx.fillStyle='#e4b85c';ctx.fillText('HOME  0   0  VISITOR',512,270);ctx.font='38px sans-serif';ctx.fillStyle='#b6d0e4';ctx.fillText('WELCOME TO THE BALLPARK',512,350);const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;const sign=mesh(new THREE.PlaneGeometry(23,9),new THREE.MeshBasicMaterial({map:tex}),0,22,-84.55);
+// light towers and glowing lamps
+for(const [x,z] of [[-91,-48],[91,-48],[-91,50],[91,50]]){cylinder(x,30,z,.35,.6,60,concrete);const lamp=box(x,61,z,5,2,2,mat(0xfff4c7));const glow=new THREE.PointLight(0xffe7b0,1.6,70);glow.position.set(x,61,z);scene.add(glow);}
+// player creation: compact 2-3 head proportion, J cap and navy/white kit
+function player(name,x,z,team='home',pose='field'){
+ const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);const shirt=team==='home'?white:navy,pants=team==='home'?white:navy,cap=team==='home'?navy:gold;
+ // legs short and chunky
+ const legL=mesh(new THREE.CapsuleGeometry(.42,1.05,4,8),pants,-.48,1.15,0,g);const legR=mesh(new THREE.CapsuleGeometry(.42,1.05,4,8),pants,.48,1.15,0,g);
+ box(0,2.55,0,2.1,1.9,1.2,shirt,g);box(0,2.55,.62,.85,1.35,.08,team==='home'?navy:gold,g);
+ // arms, slightly angled
+ const armL=mesh(new THREE.CapsuleGeometry(.3,1.0,4,8),shirt,-1.25,2.55,0,g);armL.rotation.z=.25;const armR=mesh(new THREE.CapsuleGeometry(.3,1.0,4,8),shirt,1.25,2.55,0,g);armR.rotation.z=-.25;
+ mesh(new THREE.SphereGeometry(.32,12,10),skin,-1.25,1.9,.12,g);mesh(new THREE.SphereGeometry(.32,12,10),skin,1.25,1.9,.12,g);
+ const head=mesh(new THREE.SphereGeometry(1.18,24,18),skin,0,4.45,0,g);head.scale.set(1,1.03,.92);
+ // ears
+ mesh(new THREE.SphereGeometry(.25,12,10),skin,-1.08,4.4,0,g);mesh(new THREE.SphereGeometry(.25,12,10),skin,1.08,4.4,0,g);
+ // cap crown + brim
+ mesh(new THREE.SphereGeometry(.88,18,12,0,Math.PI*2,0,Math.PI/2),cap,0,5.35,-.05,g);box(0,5.28,.82,1.5,.16,.72,cap,g);
+ // face features
+ mesh(new THREE.SphereGeometry(.11,10,8),dark,-.38,4.55,.98,g);mesh(new THREE.SphereGeometry(.11,10,8),dark,.38,4.55,.98,g);mesh(new THREE.SphereGeometry(.09,10,8),skin,0,4.28,1.0,g);
+ const smile=mesh(new THREE.TorusGeometry(.25,.045,6,14,Math.PI),dark,0,4.18,.98,g);smile.rotation.z=Math.PI;
+ // J badge
+ const badge=box(0,5.36,.89,.32,.38,.08,gold,g);
+ if(pose==='batter'){g.rotation.y=Math.PI*.18;armR.rotation.z=-1.15;armL.rotation.z=.9;const bat=cylinder(1.9,3.1,.1,.12,.2,3.8,mat(0x8b5b2b),g);bat.rotation.z=-.35;}
+ if(pose==='pitcher'){armR.rotation.z=-1.45;armL.rotation.z=.6;}
+ g.userData={name,baseY:0,phase:Math.random()*6};return g;
+}
+const players=[];
+players.push(player('投手',0,-2,'home','pitcher'));
+players.push(player('捕手',0,22,'home'));
+players.push(player('一塁手',23,24,'home'));players.push(player('二塁手',13,13,'home'));players.push(player('遊撃手',-13,13,'home'));players.push(player('三塁手',-23,24,'home'));players.push(player('左翼手',-48,-28,'home'));players.push(player('中堅手',0,-53,'home'));players.push(player('右翼手',48,-28,'home'));
+players.push(player('打者',2,31,'away','batter'));
+// small baseball on mound
+mesh(new THREE.SphereGeometry(.28,16,12),chalk,.9,1.3,-.2);
+// distant outer backdrop
+const skyfloor=mesh(new THREE.CircleGeometry(190,64),mat(0x6c9568),0,-2,0);skyfloor.rotation.x=-Math.PI/2;skyfloor.position.y=-2.5;
+// camera presets
+const broadcastPos=new THREE.Vector3(0,76,105),broadcastTarget=new THREE.Vector3(0,7,0),topPos=new THREE.Vector3(0,135,15),topTarget=new THREE.Vector3(0,0,8);
+function preset(pos,target){camera.position.copy(pos);controls.target.copy(target);controls.update();}
+document.getElementById('broadcast').onclick=()=>{preset(broadcastPos,broadcastTarget);document.getElementById('broadcast').classList.add('active');document.getElementById('topview').classList.remove('active')};
+document.getElementById('topview').onclick=()=>{preset(topPos,topTarget);document.getElementById('topview').classList.add('active');document.getElementById('broadcast').classList.remove('active')};
+document.getElementById('reset').onclick=()=>{preset(broadcastPos,broadcastTarget);document.getElementById('broadcast').classList.add('active');document.getElementById('topview').classList.remove('active')};
+const clock=new THREE.Clock();function animate(){requestAnimationFrame(animate);const t=clock.getElapsedTime();for(const p of players){p.position.y=Math.sin(t*1.4+p.userData.phase)*.045;}controls.update();renderer.render(scene,camera)}
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));});
+document.getElementById('loading').style.display='none';animate();
+</script>
+</body>
+</html>
