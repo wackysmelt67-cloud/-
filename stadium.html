@@ -221,7 +221,6 @@ try {
   const grassDarkMat = mat(0x246f35);
   const dirtMat = mat(0xb87943);
   const concreteMat = mat(0x89949d);
-  const darkConcreteMat = mat(0x45515d);
   const roofMat = mat(0x34414b);
   const whiteMat = mat(0xffffff);
 
@@ -643,37 +642,6 @@ try {
   );
 
   // =================================
-  // Concourse Walkways
-  // =================================
-
-  function createWalkway(
-    radius,
-    centerZ,
-    y,
-    thickness
-  ) {
-
-    const walkway = new THREE.Mesh(
-      new THREE.TorusGeometry(
-        radius,
-        thickness,
-        4,
-        120,
-        Math.PI
-      ),
-      darkConcreteMat
-    );
-
-    walkway.rotation.x = Math.PI / 2;
-    walkway.position.set(0, y, centerZ);
-
-    stadiumGroup.add(walkway);
-  }
-
-  createWalkway(310, -205, 64, 5);
-  createWalkway(365, -205, 116, 5);
-
-  // =================================
   // Curved Outfield Roof
   // =================================
 
@@ -745,7 +713,7 @@ try {
 
   // =================================
   // Roof Supports
-  // 外野側のみ。キャッチャー側には設置しない。
+  // 外野側のみ。キャッチャー側には柱なし。
   // =================================
 
   for (let i = 0; i < 9; i++) {
@@ -969,7 +937,7 @@ try {
   animate();
 
   status.textContent =
-    "外野スタンド完成！キャッチャー側は柱なし";
+    "外野スタンド完成！円形通路なし・キャッチャー側は柱なし";
 
 } catch (error) {
   showError(error);
