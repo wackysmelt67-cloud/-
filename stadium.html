@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ヨゼフ栄冠ナイン - リアル3D球場</title>
+<title>ヨゼフ栄冠ナイン - 外野スタンド球場</title>
 
 <script type="importmap">
 {
@@ -88,7 +88,7 @@ canvas {
 
 <header>
   <h1>ヨゼフ栄冠ナイン</h1>
-  <div id="status">リアル3D球場を読み込み中…</div>
+  <div id="status">外野スタンド球場を読み込み中…</div>
 </header>
 
 <div id="view">
@@ -127,7 +127,7 @@ try {
   const scene = new THREE.Scene();
 
   scene.background = new THREE.Color(0x87bfe8);
-  scene.fog = new THREE.Fog(0x87bfe8, 800, 2200);
+  scene.fog = new THREE.Fog(0x87bfe8, 850, 2200);
 
   const stadiumGroup = new THREE.Group();
   scene.add(stadiumGroup);
@@ -143,7 +143,7 @@ try {
     4000
   );
 
-  camera.position.set(0, 600, 850);
+  camera.position.set(0, 580, 850);
 
   // =================================
   // Renderer
@@ -177,12 +177,11 @@ try {
     renderer.domElement
   );
 
-  controls.target.set(0, 0, -30);
+  controls.target.set(0, 0, -100);
   controls.enableDamping = true;
   controls.dampingFactor = 0.05;
-
   controls.maxPolarAngle = Math.PI * 0.48;
-  controls.minDistance = 150;
+  controls.minDistance = 120;
   controls.maxDistance = 1800;
 
   // =================================
@@ -204,7 +203,6 @@ try {
 
   sun.position.set(-250, 400, 250);
   sun.castShadow = true;
-
   sun.shadow.mapSize.set(2048, 2048);
 
   scene.add(sun);
@@ -223,14 +221,11 @@ try {
   const grassMat = mat(0x287b3d);
   const grassLightMat = mat(0x2e8543);
   const grassDarkMat = mat(0x246f35);
-
   const dirtMat = mat(0xb87943);
-  const concreteMat = mat(0x9ba3aa);
-  const darkConcreteMat = mat(0x59636d);
+  const concreteMat = mat(0x89949d);
+  const darkConcreteMat = mat(0x45515d);
   const roofMat = mat(0x34414b);
-  const seatBlueMat = mat(0x285b9b);
-  const seatLightMat = mat(0x3d75b8);
-  const seatRedMat = mat(0xb33b3b);
+  const whiteMat = mat(0xffffff);
 
   // =================================
   // Ground
@@ -259,7 +254,6 @@ try {
     );
 
     stripe.rotation.x = -Math.PI / 2;
-
     stripe.position.set(
       0,
       -0.7,
@@ -273,22 +267,41 @@ try {
   // Outfield Fence
   // =================================
 
-  const fence = new THREE.Mesh(
-    new THREE.CylinderGeometry(
-      230,
-      230,
-      14,
-      128,
-      1,
-      true
-    ),
-    mat(0x263746)
+  function createArcLine(radius, centerZ, start, end, y, color) {
+
+    const points = [];
+
+    for (let i = 0; i <= 100; i++) {
+
+      const angle = start + (end - start) * i / 100;
+
+      points.push(
+        new THREE.Vector3(
+          Math.cos(angle) * radius,
+          y,
+          centerZ + Math.sin(angle) * radius
+        )
+      );
+    }
+
+    const geometry = new THREE.BufferGeometry()
+      .setFromPoints(points);
+
+    const line = new THREE.Line(
+      geometry,
+      new THREE.LineBasicMaterial({ color })
+    );
+
+    stadiumGroup.add(line);
+  }
+
+  // 外野側だけのフェンス
+  createArcLine(
+    230, -205,
+    Math.PI, Math.PI * 2,
+    7,
+    0x263746
   );
-
-  fence.position.set(0, 7, -30);
-  fence.scale.z = 0.82;
-
-  stadiumGroup.add(fence);
 
   // =================================
   // Baseball Diamond
@@ -325,8 +338,6 @@ try {
   // Bases
   // =================================
 
-  const baseMat = mat(0xffffff);
-
   const basePositions = [
     [baseDistance, 1, 0],
     [0, 1, -baseDistance],
@@ -337,7 +348,7 @@ try {
 
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(9, 1.5, 9),
-      baseMat
+      whiteMat
     );
 
     base.position.set(x, y, z);
@@ -358,7 +369,7 @@ try {
 
   const homePlate = new THREE.Mesh(
     new THREE.ShapeGeometry(homeShape),
-    baseMat
+    whiteMat
   );
 
   homePlate.rotation.x = -Math.PI / 2;
@@ -387,7 +398,7 @@ try {
 
   const rubber = new THREE.Mesh(
     new THREE.BoxGeometry(7, 0.8, 2),
-    baseMat
+    whiteMat
   );
 
   rubber.position.set(0, 3.2, 0);
@@ -402,7 +413,7 @@ try {
     color: 0xffffff
   });
 
-  function line(a, b) {
+  function makeLine(a, b) {
 
     const geometry = new THREE.BufferGeometry()
       .setFromPoints([
@@ -410,57 +421,47 @@ try {
         new THREE.Vector3(b[0], b[1], b[2])
       ]);
 
-    const obj = new THREE.Line(
-      geometry,
-      lineMat
+    stadiumGroup.add(
+      new THREE.Line(geometry, lineMat)
     );
-
-    stadiumGroup.add(obj);
   }
 
-  line(
+  makeLine(
     [0, 0.3, homeZ],
     [-260, 0.3, -220]
   );
 
-  line(
+  makeLine(
     [0, 0.3, homeZ],
     [260, 0.3, -220]
   );
 
   // =================================
-  // Stadium Bowl Geometry
+  // Outfield Stand Geometry
   // =================================
 
-  // 楕円形の客席リングを作る
-  function createBowlSurface(
-    innerX,
-    innerZ,
-    outerX,
-    outerZ,
+  // 外野側の半円だけを作る
+  function createOutfieldBand(
+    innerRadius,
+    outerRadius,
+    centerZ,
     baseY,
     height
   ) {
 
-    const segments = 180;
+    const segments = 120;
     const radialSegments = 8;
-
     const vertices = [];
     const indices = [];
 
+    // PIから2PI：外野側の半円
     for (let r = 0; r <= radialSegments; r++) {
 
       const t = r / radialSegments;
 
-      const rx = THREE.MathUtils.lerp(
-        innerX,
-        outerX,
-        t
-      );
-
-      const rz = THREE.MathUtils.lerp(
-        innerZ,
-        outerZ,
+      const radius = THREE.MathUtils.lerp(
+        innerRadius,
+        outerRadius,
         t
       );
 
@@ -468,10 +469,11 @@ try {
 
       for (let i = 0; i <= segments; i++) {
 
-        const angle = i / segments * Math.PI * 2;
+        const angle =
+          Math.PI + Math.PI * i / segments;
 
-        const x = Math.cos(angle) * rx;
-        const z = Math.sin(angle) * rz - 30;
+        const x = Math.cos(angle) * radius;
+        const z = centerZ + Math.sin(angle) * radius;
 
         vertices.push(x, y, z);
       }
@@ -516,134 +518,96 @@ try {
   // Lower Deck
   // =================================
 
-  createBowlSurface(
-    215, 175,
-    275, 225,
-    12, 45
+  createOutfieldBand(
+    245,
+    310,
+    -205,
+    12,
+    48
   );
 
   // =================================
   // Upper Deck
   // =================================
 
-  createBowlSurface(
-    275, 225,
-    330, 270,
-    65, 48
+  createOutfieldBand(
+    310,
+    365,
+    -205,
+    65,
+    48
   );
-
-  // =================================
-  // Concourse Rings
-  // =================================
-
-  function createConcourse(
-    rx,
-    rz,
-    width,
-    y
-  ) {
-
-    const ring = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        rx + width,
-        rx,
-        8,
-        128,
-        1,
-        true
-      ),
-      darkConcreteMat
-    );
-
-    ring.position.set(0, y, -30);
-    ring.scale.z = rz / rx;
-
-    stadiumGroup.add(ring);
-  }
-
-  createConcourse(275, 225, 18, 62);
-  createConcourse(330, 270, 20, 113);
 
   // =================================
   // Individual Seats
   // =================================
 
-  function createSeatDeck(
-    innerX,
-    innerZ,
+  function createSeats(
+    innerRadius,
+    centerZ,
     rows,
     rowSpacing,
     startY,
-    seatCount,
-    colors
+    seatCount
   ) {
 
-    const seatGeometry = new THREE.BoxGeometry(
+    const colors = [
+      0x285b9b,
+      0x3269aa,
+      0x3d75b8,
+      0x244c80
+    ];
+
+    const geometry = new THREE.BoxGeometry(
       4.5,
       3.2,
       4.2
     );
 
-    const seatMaterials = colors.map(c => mat(c));
-
-    const totalSeats = rows * seatCount;
-
-    const instances = seatMaterials.map(
-      material => new THREE.InstancedMesh(
-        seatGeometry,
-        material,
-        totalSeats
+    const meshes = colors.map(color =>
+      new THREE.InstancedMesh(
+        geometry,
+        mat(color),
+        rows * seatCount
       )
     );
 
+    const counts = new Array(colors.length).fill(0);
     const dummy = new THREE.Object3D();
-
-    let counts = new Array(instances.length).fill(0);
 
     for (let row = 0; row < rows; row++) {
 
-      const rx = innerX + row * rowSpacing;
-      const rz = innerZ + row * rowSpacing * 0.82;
-
+      const radius = innerRadius + row * rowSpacing;
       const y = startY + row * 2.4;
 
       for (let i = 0; i < seatCount; i++) {
 
         const angle =
-          i / seatCount * Math.PI * 2;
+          Math.PI + Math.PI * i / seatCount;
 
-        // 通路用の空間を作る
-        const aisleAngle = 0.13;
-        const aisleCount = 8;
+        // 通路のスペース
+        const aisleNumber = 6;
+        let isAisle = false;
 
-        let inAisle = false;
+        for (let a = 0; a < aisleNumber; a++) {
 
-        for (let a = 0; a < aisleCount; a++) {
+          const aisleAngle =
+            Math.PI + Math.PI * a / aisleNumber;
 
-          const aisle =
-            a / aisleCount * Math.PI * 2;
-
-          let difference = Math.abs(angle - aisle);
-
-          difference = Math.min(
-            difference,
-            Math.PI * 2 - difference
-          );
-
-          if (difference < aisleAngle) {
-            inAisle = true;
+          if (Math.abs(angle - aisleAngle) < 0.035) {
+            isAisle = true;
             break;
           }
         }
 
-        if (inAisle) continue;
+        if (isAisle) continue;
 
-        const x = Math.cos(angle) * rx;
-        const z = Math.sin(angle) * rz - 30;
+        const x = Math.cos(angle) * radius;
+        const z = centerZ + Math.sin(angle) * radius;
 
         dummy.position.set(x, y, z);
 
-        // 座席を円周方向に向ける
+        // 座席の向きをフィールド側に向ける
         dummy.rotation.set(
           0,
           -angle - Math.PI / 2,
@@ -655,7 +619,7 @@ try {
         const colorIndex =
           Math.floor(Math.random() * colors.length);
 
-        instances[colorIndex].setMatrixAt(
+        meshes[colorIndex].setMatrixAt(
           counts[colorIndex],
           dummy.matrix
         );
@@ -664,147 +628,129 @@ try {
       }
     }
 
-    for (let i = 0; i < instances.length; i++) {
+    for (let i = 0; i < meshes.length; i++) {
 
-      instances[i].count = counts[i];
+      meshes[i].count = counts[i];
+      meshes[i].instanceMatrix.needsUpdate = true;
 
-      instances[i].instanceMatrix.needsUpdate = true;
-
-      instances[i].castShadow = true;
-      instances[i].receiveShadow = true;
-
-      stadiumGroup.add(instances[i]);
+      stadiumGroup.add(meshes[i]);
     }
   }
 
-  // Lower deck seats
-  createSeatDeck(
-    220,
-    180,
-    16,
-    3.5,
-    18,
-    180,
-    [
-      0x285b9b,
-      0x3269aa,
-      0x3d75b8
-    ]
-  );
-
-  // Upper deck seats
-  createSeatDeck(
-    280,
-    230,
+  // 下段
+  createSeats(
+    250,
+    -205,
     15,
     3.5,
+    18,
+    180
+  );
+
+  // 上段
+  createSeats(
+    315,
+    -205,
+    14,
+    3.5,
     72,
-    210,
-    [
-      0x285b9b,
-      0x3269aa,
-      0x3d75b8
-    ]
+    180
   );
 
   // =================================
-  // Aisle Stairs
+  // Concourse Walkways
   // =================================
 
-  function createAisles(
-    innerX,
-    innerZ,
-    outerX,
-    outerZ,
+  function createWalkway(
+    radius,
+    centerZ,
     y,
-    height
+    thickness
   ) {
 
-    const aisleMaterial = mat(0xb7bec4);
+    const points = [];
 
-    for (let i = 0; i < 8; i++) {
+    for (let i = 0; i <= 120; i++) {
 
       const angle =
-        i / 8 * Math.PI * 2;
+        Math.PI + Math.PI * i / 120;
 
-      const midX =
-        Math.cos(angle) *
-        (innerX + outerX) / 2;
-
-      const midZ =
-        Math.sin(angle) *
-        (innerZ + outerZ) / 2 - 30;
-
-      const aisle = new THREE.Mesh(
-        new THREE.BoxGeometry(
-          outerX - innerX,
-          2,
-          12
-        ),
-        aisleMaterial
+      points.push(
+        new THREE.Vector3(
+          Math.cos(angle) * radius,
+          y,
+          centerZ + Math.sin(angle) * radius
+        )
       );
-
-      aisle.position.set(
-        midX,
-        y + height / 2,
-        midZ
-      );
-
-      aisle.rotation.y = -angle;
-
-      stadiumGroup.add(aisle);
     }
+
+    const geometry = new THREE.BufferGeometry()
+      .setFromPoints(points);
+
+    const path = new THREE.Line(
+      geometry,
+      new THREE.LineBasicMaterial({
+        color: 0xd0d5da
+      })
+    );
+
+    stadiumGroup.add(path);
+
+    const walkway = new THREE.Mesh(
+      new THREE.TorusGeometry(
+        radius,
+        thickness,
+        4,
+        120,
+        Math.PI
+      ),
+      darkConcreteMat
+    );
+
+    walkway.rotation.x = Math.PI / 2;
+    walkway.position.set(0, y, centerZ);
+
+    stadiumGroup.add(walkway);
   }
 
-  createAisles(
-    220, 180,
-    275, 225,
-    18, 45
-  );
-
-  createAisles(
-    280, 230,
-    330, 270,
-    72, 48
-  );
+  createWalkway(310, -205, 64, 5);
+  createWalkway(365, -205, 116, 5);
 
   // =================================
-  // Roof Canopy
+  // Curved Outfield Roof
   // =================================
 
-  function createRoof(
-    innerX,
-    innerZ,
-    outerX,
-    outerZ,
-    y
-  ) {
+  function createRoof() {
 
-    const segments = 160;
+    const segments = 120;
     const vertices = [];
     const indices = [];
+
+    const innerRadius = 245;
+    const outerRadius = 395;
+    const centerZ = -205;
 
     for (let i = 0; i <= segments; i++) {
 
       const angle =
-        i / segments * Math.PI * 2;
+        Math.PI + Math.PI * i / segments;
 
       const innerY =
-        y + Math.sin(angle * 2) * 8;
+        128 + Math.sin(angle * 2) * 10;
 
       const outerY =
-        y + 18 + Math.sin(angle * 2) * 12;
+        148 + Math.sin(angle * 2) * 15;
 
       vertices.push(
-        Math.cos(angle) * innerX,
+        Math.cos(angle) * innerRadius,
         innerY,
-        Math.sin(angle) * innerZ - 30
+        centerZ + Math.sin(angle) * innerRadius
       );
 
       vertices.push(
-        Math.cos(angle) * outerX,
+        Math.cos(angle) * outerRadius,
         outerY,
-        Math.sin(angle) * outerZ - 30
+        centerZ + Math.sin(angle) * outerRadius
       );
     }
 
@@ -838,41 +784,35 @@ try {
     stadiumGroup.add(roof);
   }
 
-  createRoof(
-    230, 190,
-    350, 285,
-    125
-  );
+  createRoof();
 
   // =================================
-  // Roof Support Columns
+  // Roof Supports
   // =================================
 
-  for (let i = 0; i < 16; i++) {
+  for (let i = 0; i < 13; i++) {
 
     const angle =
-      i / 16 * Math.PI * 2;
+      Math.PI + Math.PI * i / 12;
 
-    const x = Math.cos(angle) * 325;
-    const z = Math.sin(angle) * 265 - 30;
+    const radius = 365;
 
-    const column = new THREE.Mesh(
+    const x = Math.cos(angle) * radius;
+    const z = -205 + Math.sin(angle) * radius;
+
+    const pole = new THREE.Mesh(
       new THREE.CylinderGeometry(
-        3.5,
-        4.5,
-        125,
-        12
+        3,
+        5,
+        145,
+        10
       ),
       mat(0x56616b)
     );
 
-    column.position.set(
-      x,
-      62,
-      z
-    );
+    pole.position.set(x, 72, z);
 
-    stadiumGroup.add(column);
+    stadiumGroup.add(pole);
   }
 
   // =================================
@@ -880,36 +820,20 @@ try {
   // =================================
 
   const scoreboard = new THREE.Mesh(
-    new THREE.BoxGeometry(
-      90,
-      38,
-      8
-    ),
+    new THREE.BoxGeometry(100, 42, 9),
     mat(0x18242c)
   );
 
-  scoreboard.position.set(
-    0,
-    100,
-    -315
-  );
+  scoreboard.position.set(0, 115, -485);
 
   stadiumGroup.add(scoreboard);
 
   const screen = new THREE.Mesh(
-    new THREE.BoxGeometry(
-      78,
-      27,
-      1
-    ),
+    new THREE.BoxGeometry(88, 31, 1),
     mat(0x143d35)
   );
 
-  screen.position.set(
-    0,
-    100,
-    -310
-  );
+  screen.position.set(0, 115, -480);
 
   stadiumGroup.add(screen);
 
@@ -918,10 +842,10 @@ try {
   // =================================
 
   const lightPositions = [
-    [-180, -180],
-    [180, -180],
-    [-180, 100],
-    [180, 100]
+    [-190, -190],
+    [190, -190],
+    [-190, 100],
+    [190, 100]
   ];
 
   for (const [x, z] of lightPositions) {
@@ -941,11 +865,7 @@ try {
     stadiumGroup.add(pole);
 
     const lamp = new THREE.Mesh(
-      new THREE.BoxGeometry(
-        24,
-        8,
-        6
-      ),
+      new THREE.BoxGeometry(24, 8, 6),
       mat(0xf5f1d0)
     );
 
@@ -1044,18 +964,21 @@ try {
   const blue = 0x315fb4;
   const blueCap = 0x203d82;
 
+  // 投手
   createPlayer(0, 0, blue, blueCap);
 
+  // 内野手
   createPlayer(65, 5, blue, blueCap);
   createPlayer(35, -45, blue, blueCap);
   createPlayer(-35, -45, blue, blueCap);
   createPlayer(-65, 5, blue, blueCap);
 
+  // 外野手
   createPlayer(-135, -100, blue, blueCap);
   createPlayer(0, -160, blue, blueCap);
   createPlayer(135, -100, blue, blueCap);
 
-  // Batter
+  // 打者
   createPlayer(
     0,
     homeZ - 12,
@@ -1064,7 +987,7 @@ try {
   );
 
   // =================================
-  // Stadium Scale
+  // Scale
   // =================================
 
   stadiumGroup.scale.setScalar(2);
@@ -1102,7 +1025,7 @@ try {
   animate();
 
   status.textContent =
-    "リアルな2層スタンドの球場を表示しました！";
+    "外野側に2層スタンドを設置しました！";
 
 } catch (error) {
   showError(error);
