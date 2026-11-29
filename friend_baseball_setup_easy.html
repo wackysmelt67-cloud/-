@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>友達野球 - Firebaseかんたん設定版</title>
+<style>
+body{font-family:system-ui,sans-serif;max-width:760px;margin:24px auto;padding:0 16px;line-height:1.6;color:#17202a}
+h1{font-size:1.6rem} section{border:1px solid #ccd3da;border-radius:12px;padding:16px;margin:16px 0}
+textarea,input{box-sizing:border-box;width:100%;padding:10px;font:inherit;border:1px solid #9aa6b2;border-radius:8px;margin:6px 0 12px}
+textarea{min-height:190px}button{padding:10px 16px;border:0;border-radius:8px;background:#1769aa;color:white;font:inherit;margin:4px 4px 4px 0}
+button:disabled{opacity:.5} .muted{color:#58636e;font-size:.93rem}#status{font-weight:600;white-space:pre-wrap}#room{font-size:1.4rem;font-weight:700;letter-spacing:.12em}
+</style>
+</head>
+<body>
+<h1>友達野球 - Firebaseかんたん設定版</h1>
+<p>Firebaseの設定を画面に貼り付けるだけで、ルーム作成・参加を試せます。</p>
+<section>
+<h2>1. Firebase設定</h2>
+<p class="muted">Firebaseコンソールの「プロジェクトの設定」→「全般」→「マイアプリ」→ Webアプリ →「Config」にある <code>{ ... }</code> の中身を貼り付けてください。<code>const firebaseConfig =</code> や先頭のコメントは不要です。</p>
+<textarea id="config" placeholder='{
+  "apiKey": "...",
+  "authDomain": "...",
+  "databaseURL": "...",
+  "projectId": "...",
+  "storageBucket": "...",
+  "messagingSenderId": "...",
+  "appId": "..."
+}'></textarea>
+<button id="connect">Firebaseに接続</button>
+<div id="status">未接続</div>
+</section>
+<section>
+<h2>2. ルーム</h2>
+<button id="create" disabled>ルームを作成</button>
+<label for="code">友達から教えてもらったルームコード</label>
+<input id="code" maxlength="6" placeholder="6文字のコード">
+<button id="join" disabled>このコードで参加</button>
+<p>現在のルームコード：<span id="room">---</span></p>
+</section>
+<section>
+<h2>3. 同期テスト（ホスト用）</h2>
+<p>ホストが操作すると、同じルームの画面に反映されます。</p>
+<p>回：<strong id="inning">1</strong>　得点：<strong id="score">0</strong>　アウト：<strong id="outs">0</strong></p>
+<button id="hit" disabled>ヒット +1点（テスト）</button>
+<button id="out" disabled>アウト +1（テスト）</button>
+<button id="next" disabled>次の回</button>
+</section>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script>
+const $=id=>document.getElementById(id);
+let db=null, roomRef=null, roomCode=null, isHost=false;
+function status(s){$('status').textContent=s}
+function enableRoom(v){['create','join'].forEach(id=>$(id).disabled=!v)}
+function enableGame(v){['hit','out','next'].forEach(id=>$(id).disabled=!v||!isHost)}
+function render(data){
+ data=data||{inning:1,score:0,outs:0};
+ $('inning').textContent=data.inning??1;
+ $('score').textContent=data.score??0;
+ $('outs').textContent=data.outs??0;
+}
+$('connect').onclick=async()=>{
+ try{
+  const raw=$('config').value.trim();
+  const cfg=JSON.parse(raw);
+  if(!cfg.apiKey||!cfg.databaseURL||!cfg.projectId) throw new Error('apiKey・databaseURL・projectIdを確認してください');
+  if(!firebase.apps.length) firebase.initializeApp(cfg);
+  const credential=await firebase.auth().signInAnonymously();
+  db=firebase.database();
+  enableRoom(true);
+  status('接続成功！匿名ログイン済み\n次に「ルームを作成」またはコードで参加してください。');
+ }catch(e){status('接続エラー：'+e.message+'\n設定欄にはJSONの { ... } だけを貼ってください。')}
+};
+$('create').onclick=async()=>{
+ try{
+  if(!db)throw new Error('先にFirebaseへ接続してください');
+  roomCode=Math.random().toString(36).slice(2,8).toUpperCase();
+  isHost=true; roomRef=db.ref('baseballRooms/'+roomCode);
+  await roomRef.set({state:{inning:1,score:0,outs:0},createdAt:firebase.database.ServerValue.TIMESTAMP});
+  $('room').textContent=roomCode; $('code').value=roomCode;
+  roomRef.child('state').on('value',s=>render(s.val()));
+  enableGame(true); status('ルーム作成成功！このコードを友達に伝えてください。');
+ }catch(e){status('ルーム作成エラー：'+e.message)}
+};
+$('join').onclick=async()=>{
+ try{
+  if(!db)throw new Error('先にFirebaseへ接続してください');
+  roomCode=$('code').value.trim().toUpperCase();
+  if(!/^[A-Z0-9]{6}$/.test(roomCode))throw new Error('6文字のコードを入力してください');
+  roomRef=db.ref('baseballRooms/'+roomCode);
+  const snap=await roomRef.get();
+  if(!snap.exists())throw new Error('そのルームが見つかりません。コードを確認してください。');
+  isHost=false; $('room').textContent=roomCode;
+  roomRef.child('state').on('value',s=>render(s.val()));
+  enableGame(false); status('ルームに参加しました。試合画面の同期を確認できます。');
+ }catch(e){status('参加エラー：'+e.message)}
+};
+async function update(fn){
+ if(!roomRef||!isHost)return;
+ try{const s=await roomRef.child('state').get();const d=s.val()||{inning:1,score:0,outs:0};await roomRef.child('state').set(fn(d));}
+ catch(e){status('更新エラー：'+e.message)}
+}
+$('hit').onclick=()=>update(d=>({...d,score:(d.score||0)+1}));
+$('out').onclick=()=>update(d=>({...d,outs:Math.min(3,(d.outs||0)+1)}));
+$('next').onclick=()=>update(d=>({...d,inning:(d.inning||1)+1,outs:0}));
+</script>
+</body></html>
