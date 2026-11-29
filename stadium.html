@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ヨゼフ栄冠ナイン - 外野スタンド球場</title>
+<title>ヨゼフ栄冠ナイン</title>
 
 <script type="importmap">
 {
@@ -15,9 +15,7 @@
 </script>
 
 <style>
-* {
-  box-sizing: border-box;
-}
+* { box-sizing: border-box; }
 
 body {
   margin: 0;
@@ -88,7 +86,7 @@ canvas {
 
 <header>
   <h1>ヨゼフ栄冠ナイン</h1>
-  <div id="status">外野スタンド球場を読み込み中…</div>
+  <div id="status">球場を読み込み中…</div>
 </header>
 
 <div id="view">
@@ -295,7 +293,6 @@ try {
     stadiumGroup.add(line);
   }
 
-  // 外野側だけのフェンス
   createArcLine(
     230, -205,
     Math.PI, Math.PI * 2,
@@ -382,12 +379,7 @@ try {
   // =================================
 
   const mound = new THREE.Mesh(
-    new THREE.CylinderGeometry(
-      14,
-      17,
-      3,
-      32
-    ),
+    new THREE.CylinderGeometry(14, 17, 3, 32),
     dirtMat
   );
 
@@ -440,7 +432,6 @@ try {
   // Outfield Stand Geometry
   // =================================
 
-  // 外野側の半円だけを作る
   function createOutfieldBand(
     innerRadius,
     outerRadius,
@@ -454,7 +445,6 @@ try {
     const vertices = [];
     const indices = [];
 
-    // PIから2PI：外野側の半円
     for (let r = 0; r <= radialSegments; r++) {
 
       const t = r / radialSegments;
@@ -585,14 +575,12 @@ try {
         const angle =
           Math.PI + Math.PI * i / seatCount;
 
-        // 通路のスペース
-        const aisleNumber = 6;
         let isAisle = false;
 
-        for (let a = 0; a < aisleNumber; a++) {
+        for (let a = 0; a < 6; a++) {
 
           const aisleAngle =
-            Math.PI + Math.PI * a / aisleNumber;
+            Math.PI + Math.PI * a / 6;
 
           if (Math.abs(angle - aisleAngle) < 0.035) {
             isAisle = true;
@@ -607,7 +595,6 @@ try {
 
         dummy.position.set(x, y, z);
 
-        // 座席の向きをフィールド側に向ける
         dummy.rotation.set(
           0,
           -angle - Math.PI / 2,
@@ -637,7 +624,6 @@ try {
     }
   }
 
-  // 下段
   createSeats(
     250,
     -205,
@@ -647,7 +633,6 @@ try {
     180
   );
 
-  // 上段
   createSeats(
     315,
     -205,
@@ -667,34 +652,6 @@ try {
     y,
     thickness
   ) {
-
-    const points = [];
-
-    for (let i = 0; i <= 120; i++) {
-
-      const angle =
-        Math.PI + Math.PI * i / 120;
-
-      points.push(
-        new THREE.Vector3(
-          Math.cos(angle) * radius,
-          y,
-          centerZ + Math.sin(angle) * radius
-        )
-      );
-    }
-
-    const geometry = new THREE.BufferGeometry()
-      .setFromPoints(points);
-
-    const path = new THREE.Line(
-      geometry,
-      new THREE.LineBasicMaterial({
-        color: 0xd0d5da
-      })
-    );
-
-    stadiumGroup.add(path);
 
     const walkway = new THREE.Mesh(
       new THREE.TorusGeometry(
@@ -788,12 +745,13 @@ try {
 
   // =================================
   // Roof Supports
+  // 外野側のみ。キャッチャー側には設置しない。
   // =================================
 
-  for (let i = 0; i < 13; i++) {
+  for (let i = 0; i < 9; i++) {
 
     const angle =
-      Math.PI + Math.PI * i / 12;
+      Math.PI + Math.PI * i / 8;
 
     const radius = 365;
 
@@ -801,12 +759,7 @@ try {
     const z = -205 + Math.sin(angle) * radius;
 
     const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        3,
-        5,
-        145,
-        10
-      ),
+      new THREE.CylinderGeometry(3, 5, 145, 10),
       mat(0x56616b)
     );
 
@@ -851,12 +804,7 @@ try {
   for (const [x, z] of lightPositions) {
 
     const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(
-        2.5,
-        4,
-        100,
-        10
-      ),
+      new THREE.CylinderGeometry(2.5, 4, 100, 10),
       mat(0x66717d)
     );
 
@@ -964,21 +912,17 @@ try {
   const blue = 0x315fb4;
   const blueCap = 0x203d82;
 
-  // 投手
   createPlayer(0, 0, blue, blueCap);
 
-  // 内野手
   createPlayer(65, 5, blue, blueCap);
   createPlayer(35, -45, blue, blueCap);
   createPlayer(-35, -45, blue, blueCap);
   createPlayer(-65, 5, blue, blueCap);
 
-  // 外野手
   createPlayer(-135, -100, blue, blueCap);
   createPlayer(0, -160, blue, blueCap);
   createPlayer(135, -100, blue, blueCap);
 
-  // 打者
   createPlayer(
     0,
     homeZ - 12,
@@ -1025,7 +969,7 @@ try {
   animate();
 
   status.textContent =
-    "外野側に2層スタンドを設置しました！";
+    "外野スタンド完成！キャッチャー側は柱なし";
 
 } catch (error) {
   showError(error);
