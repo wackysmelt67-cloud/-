@@ -4,7 +4,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>ヨゼフ栄冠ナイン - 大型3D球場</title>
+<title>ヨゼフ栄冠ナイン - リアル3D球場</title>
 
 <script type="importmap">
 {
@@ -88,7 +88,7 @@ canvas {
 
 <header>
   <h1>ヨゼフ栄冠ナイン</h1>
-  <div id="status">大型3D球場を読み込み中…</div>
+  <div id="status">リアル3D球場を読み込み中…</div>
 </header>
 
 <div id="view">
@@ -105,12 +105,12 @@ import {
   OrbitControls
 } from "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js";
 
+const host = document.getElementById("view");
 const status = document.getElementById("status");
 const errorBox = document.getElementById("error");
-const host = document.getElementById("view");
 
 function showError(error) {
-  status.textContent = "3D球場の読み込みに失敗しました";
+  status.textContent = "球場の読み込みに失敗しました";
   errorBox.style.display = "block";
   errorBox.textContent =
     "読み込みエラー\n" +
@@ -120,34 +120,34 @@ function showError(error) {
 
 try {
 
-  // =========================
+  // =================================
   // Scene
-  // =========================
+  // =================================
 
   const scene = new THREE.Scene();
 
   scene.background = new THREE.Color(0x87bfe8);
-  scene.fog = new THREE.Fog(0x87bfe8, 500, 1500);
+  scene.fog = new THREE.Fog(0x87bfe8, 800, 2200);
 
   const stadiumGroup = new THREE.Group();
   scene.add(stadiumGroup);
 
-  // =========================
+  // =================================
   // Camera
-  // =========================
+  // =================================
 
   const camera = new THREE.PerspectiveCamera(
     45,
     host.clientWidth / host.clientHeight,
     0.1,
-    3000
+    4000
   );
 
-  camera.position.set(0, 350, 500);
+  camera.position.set(0, 600, 850);
 
-  // =========================
+  // =================================
   // Renderer
-  // =========================
+  // =================================
 
   const renderer = new THREE.WebGLRenderer({
     antialias: true
@@ -168,9 +168,9 @@ try {
 
   host.appendChild(renderer.domElement);
 
-  // =========================
-  // Camera Controls
-  // =========================
+  // =================================
+  // Controls
+  // =================================
 
   const controls = new OrbitControls(
     camera,
@@ -182,49 +182,63 @@ try {
   controls.dampingFactor = 0.05;
 
   controls.maxPolarAngle = Math.PI * 0.48;
-  controls.minDistance = 120;
-  controls.maxDistance = 1000;
+  controls.minDistance = 150;
+  controls.maxDistance = 1800;
 
-  // =========================
+  // =================================
   // Lighting
-  // =========================
+  // =================================
 
-  const skyLight = new THREE.HemisphereLight(
+  const hemi = new THREE.HemisphereLight(
     0xffffff,
-    0x42613a,
-    2.2
+    0x435b3b,
+    2.1
   );
 
-  scene.add(skyLight);
+  scene.add(hemi);
 
   const sun = new THREE.DirectionalLight(
     0xffffff,
-    2.5
+    2.4
   );
 
-  sun.position.set(-120, 200, 100);
+  sun.position.set(-250, 400, 250);
   sun.castShadow = true;
+
+  sun.shadow.mapSize.set(2048, 2048);
 
   scene.add(sun);
 
-  // =========================
+  // =================================
   // Materials
-  // =========================
+  // =================================
 
-  function material(color) {
+  function mat(color, roughness = 0.85) {
     return new THREE.MeshStandardMaterial({
-      color: color,
-      roughness: 0.9
+      color,
+      roughness
     });
   }
 
-  // =========================
+  const grassMat = mat(0x287b3d);
+  const grassLightMat = mat(0x2e8543);
+  const grassDarkMat = mat(0x246f35);
+
+  const dirtMat = mat(0xb87943);
+  const concreteMat = mat(0x9ba3aa);
+  const darkConcreteMat = mat(0x59636d);
+  const roofMat = mat(0x34414b);
+  const seatBlueMat = mat(0x285b9b);
+  const seatLightMat = mat(0x3d75b8);
+  const seatRedMat = mat(0xb33b3b);
+
+  // =================================
   // Ground
-  // =========================
+  // =================================
 
   const ground = new THREE.Mesh(
-    new THREE.PlaneGeometry(700, 700),
-    material(0x287b3d)
+    new THREE.PlaneGeometry(1000, 1000),
+    grassMat
   );
 
   ground.rotation.x = -Math.PI / 2;
@@ -233,72 +247,59 @@ try {
 
   stadiumGroup.add(ground);
 
-  // =========================
+  // =================================
   // Grass Stripes
-  // =========================
+  // =================================
 
-  for (let i = 0; i < 20; i++) {
+  for (let i = 0; i < 24; i++) {
 
     const stripe = new THREE.Mesh(
-      new THREE.PlaneGeometry(500, 18),
-      material(
-        i % 2
-          ? 0x2d853f
-          : 0x267537
-      )
+      new THREE.PlaneGeometry(650, 22),
+      i % 2 ? grassLightMat : grassDarkMat
     );
 
     stripe.rotation.x = -Math.PI / 2;
 
     stripe.position.set(
       0,
-      -0.8,
-      -260 + i * 27
+      -0.7,
+      -350 + i * 30
     );
 
     stadiumGroup.add(stripe);
   }
 
-  // =========================
+  // =================================
   // Outfield Fence
-  // =========================
+  // =================================
 
   const fence = new THREE.Mesh(
     new THREE.CylinderGeometry(
-      205,
-      205,
-      12,
-      96,
+      230,
+      230,
+      14,
+      128,
       1,
       true
     ),
-    material(0x263746)
+    mat(0x263746)
   );
 
-  fence.position.set(0, 6, -30);
-  fence.scale.z = 0.85;
+  fence.position.set(0, 7, -30);
+  fence.scale.z = 0.82;
 
   stadiumGroup.add(fence);
 
-  // =========================
-  // Diamond Dimensions
-  // =========================
+  // =================================
+  // Baseball Diamond
+  // =================================
 
-  // 塁間を約1.3倍に拡大
   const baseDistance = 58.5;
-
   const homeZ = baseDistance;
-  const firstX = baseDistance;
-  const secondZ = -baseDistance;
-  const thirdX = -baseDistance;
-
-  // =========================
-  // Infield Dirt
-  // =========================
 
   const dirt = new THREE.Mesh(
-    new THREE.CircleGeometry(84, 4),
-    material(0xb87943)
+    new THREE.CircleGeometry(90, 4),
+    dirtMat
   );
 
   dirt.rotation.x = -Math.PI / 2;
@@ -308,13 +309,9 @@ try {
 
   stadiumGroup.add(dirt);
 
-  // =========================
-  // Infield Grass
-  // =========================
-
   const innerGrass = new THREE.Mesh(
     new THREE.CircleGeometry(58, 4),
-    material(0x2e9146)
+    grassLightMat
   );
 
   innerGrass.rotation.x = -Math.PI / 2;
@@ -324,51 +321,44 @@ try {
 
   stadiumGroup.add(innerGrass);
 
-  // =========================
+  // =================================
   // Bases
-  // =========================
+  // =================================
 
-  const baseMaterial = material(0xffffff);
+  const baseMat = mat(0xffffff);
 
   const basePositions = [
-    [firstX, 1, 0],       // 1塁
-    [0, 1, secondZ],      // 2塁
-    [thirdX, 1, 0]        // 3塁
+    [baseDistance, 1, 0],
+    [0, 1, -baseDistance],
+    [-baseDistance, 1, 0]
   ];
 
   for (const [x, y, z] of basePositions) {
 
     const base = new THREE.Mesh(
       new THREE.BoxGeometry(9, 1.5, 9),
-      baseMaterial
+      baseMat
     );
 
     base.position.set(x, y, z);
     base.rotation.y = Math.PI / 4;
-    base.castShadow = true;
 
     stadiumGroup.add(base);
   }
 
-  // =========================
-  // Home Plate
-  // =========================
+  // Home plate
+  const homeShape = new THREE.Shape();
 
-  const homePlateShape = new THREE.Shape();
-
-  homePlateShape.moveTo(-4.5, 4.5);
-  homePlateShape.lineTo(4.5, 4.5);
-  homePlateShape.lineTo(4.5, -1.5);
-  homePlateShape.lineTo(0, -5.5);
-  homePlateShape.lineTo(-4.5, -1.5);
-  homePlateShape.closePath();
-
-  const homePlateGeometry =
-    new THREE.ShapeGeometry(homePlateShape);
+  homeShape.moveTo(-4.5, 4.5);
+  homeShape.lineTo(4.5, 4.5);
+  homeShape.lineTo(4.5, -1.5);
+  homeShape.lineTo(0, -5.5);
+  homeShape.lineTo(-4.5, -1.5);
+  homeShape.closePath();
 
   const homePlate = new THREE.Mesh(
-    homePlateGeometry,
-    baseMaterial
+    new THREE.ShapeGeometry(homeShape),
+    baseMat
   );
 
   homePlate.rotation.x = -Math.PI / 2;
@@ -376,18 +366,18 @@ try {
 
   stadiumGroup.add(homePlate);
 
-  // =========================
+  // =================================
   // Pitcher's Mound
-  // =========================
+  // =================================
 
   const mound = new THREE.Mesh(
     new THREE.CylinderGeometry(
       14,
-      16,
+      17,
       3,
       32
     ),
-    material(0xc58a56)
+    dirtMat
   );
 
   mound.position.set(0, 1.5, 0);
@@ -395,174 +385,578 @@ try {
 
   stadiumGroup.add(mound);
 
-  // =========================
-  // Pitcher's Rubber
-  // =========================
-
   const rubber = new THREE.Mesh(
     new THREE.BoxGeometry(7, 0.8, 2),
-    material(0xffffff)
+    baseMat
   );
 
   rubber.position.set(0, 3.2, 0);
 
   stadiumGroup.add(rubber);
 
-  // =========================
+  // =================================
   // Foul Lines
-  // =========================
+  // =================================
 
-  const lineMaterial = new THREE.LineBasicMaterial({
+  const lineMat = new THREE.LineBasicMaterial({
     color: 0xffffff
   });
 
-  function makeLine(start, end) {
+  function line(a, b) {
 
-    const points = [
-      new THREE.Vector3(
-        start[0],
-        start[1],
-        start[2]
-      ),
-      new THREE.Vector3(
-        end[0],
-        end[1],
-        end[2]
-      )
-    ];
+    const geometry = new THREE.BufferGeometry()
+      .setFromPoints([
+        new THREE.Vector3(a[0], a[1], a[2]),
+        new THREE.Vector3(b[0], b[1], b[2])
+      ]);
 
-    const geometry =
-      new THREE.BufferGeometry()
-        .setFromPoints(points);
-
-    const line = new THREE.Line(
+    const obj = new THREE.Line(
       geometry,
-      lineMaterial
+      lineMat
     );
 
-    stadiumGroup.add(line);
+    stadiumGroup.add(obj);
   }
 
-  // ホームから外野へ伸びるファウルライン
-  makeLine(
+  line(
     [0, 0.3, homeZ],
-    [-220, 0.3, -180]
+    [-260, 0.3, -220]
   );
 
-  makeLine(
+  line(
     [0, 0.3, homeZ],
-    [220, 0.3, -180]
+    [260, 0.3, -220]
   );
 
-  // =========================
-  // Grandstands
-  // =========================
+  // =================================
+  // Stadium Bowl Geometry
+  // =================================
 
-  const standColors = [
-    0x52677c,
-    0x647b91,
-    0x788da1,
-    0x43566b
-  ];
+  // 楕円形の客席リングを作る
+  function createBowlSurface(
+    innerX,
+    innerZ,
+    outerX,
+    outerZ,
+    baseY,
+    height
+  ) {
 
-  for (let row = 0; row < 12; row++) {
+    const segments = 180;
+    const radialSegments = 8;
 
-    const innerRadius = 215 + row * 8;
-    const outerRadius = innerRadius + 8;
+    const vertices = [];
+    const indices = [];
 
-    const seatRing = new THREE.Mesh(
+    for (let r = 0; r <= radialSegments; r++) {
+
+      const t = r / radialSegments;
+
+      const rx = THREE.MathUtils.lerp(
+        innerX,
+        outerX,
+        t
+      );
+
+      const rz = THREE.MathUtils.lerp(
+        innerZ,
+        outerZ,
+        t
+      );
+
+      const y = baseY + t * height;
+
+      for (let i = 0; i <= segments; i++) {
+
+        const angle = i / segments * Math.PI * 2;
+
+        const x = Math.cos(angle) * rx;
+        const z = Math.sin(angle) * rz - 30;
+
+        vertices.push(x, y, z);
+      }
+    }
+
+    for (let r = 0; r < radialSegments; r++) {
+
+      for (let i = 0; i < segments; i++) {
+
+        const a = r * (segments + 1) + i;
+        const b = a + segments + 1;
+
+        indices.push(
+          a, b, a + 1,
+          b, b + 1, a + 1
+        );
+      }
+    }
+
+    const geometry = new THREE.BufferGeometry();
+
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(vertices, 3)
+    );
+
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+
+    const mesh = new THREE.Mesh(
+      geometry,
+      concreteMat
+    );
+
+    mesh.material.side = THREE.DoubleSide;
+    mesh.receiveShadow = true;
+
+    stadiumGroup.add(mesh);
+  }
+
+  // =================================
+  // Lower Deck
+  // =================================
+
+  createBowlSurface(
+    215, 175,
+    275, 225,
+    12, 45
+  );
+
+  // =================================
+  // Upper Deck
+  // =================================
+
+  createBowlSurface(
+    275, 225,
+    330, 270,
+    65, 48
+  );
+
+  // =================================
+  // Concourse Rings
+  // =================================
+
+  function createConcourse(
+    rx,
+    rz,
+    width,
+    y
+  ) {
+
+    const ring = new THREE.Mesh(
       new THREE.CylinderGeometry(
-        outerRadius,
-        innerRadius,
-        4,
-        96,
+        rx + width,
+        rx,
+        8,
+        128,
         1,
         true
       ),
-      material(
-        standColors[row % standColors.length]
+      darkConcreteMat
+    );
+
+    ring.position.set(0, y, -30);
+    ring.scale.z = rz / rx;
+
+    stadiumGroup.add(ring);
+  }
+
+  createConcourse(275, 225, 18, 62);
+  createConcourse(330, 270, 20, 113);
+
+  // =================================
+  // Individual Seats
+  // =================================
+
+  function createSeatDeck(
+    innerX,
+    innerZ,
+    rows,
+    rowSpacing,
+    startY,
+    seatCount,
+    colors
+  ) {
+
+    const seatGeometry = new THREE.BoxGeometry(
+      4.5,
+      3.2,
+      4.2
+    );
+
+    const seatMaterials = colors.map(c => mat(c));
+
+    const totalSeats = rows * seatCount;
+
+    const instances = seatMaterials.map(
+      material => new THREE.InstancedMesh(
+        seatGeometry,
+        material,
+        totalSeats
       )
     );
 
-    seatRing.position.y = 8 + row * 3.5;
-    seatRing.scale.z = 0.82;
+    const dummy = new THREE.Object3D();
 
-    stadiumGroup.add(seatRing);
+    let counts = new Array(instances.length).fill(0);
+
+    for (let row = 0; row < rows; row++) {
+
+      const rx = innerX + row * rowSpacing;
+      const rz = innerZ + row * rowSpacing * 0.82;
+
+      const y = startY + row * 2.4;
+
+      for (let i = 0; i < seatCount; i++) {
+
+        const angle =
+          i / seatCount * Math.PI * 2;
+
+        // 通路用の空間を作る
+        const aisleAngle = 0.13;
+        const aisleCount = 8;
+
+        let inAisle = false;
+
+        for (let a = 0; a < aisleCount; a++) {
+
+          const aisle =
+            a / aisleCount * Math.PI * 2;
+
+          let difference = Math.abs(angle - aisle);
+
+          difference = Math.min(
+            difference,
+            Math.PI * 2 - difference
+          );
+
+          if (difference < aisleAngle) {
+            inAisle = true;
+            break;
+          }
+        }
+
+        if (inAisle) continue;
+
+        const x = Math.cos(angle) * rx;
+        const z = Math.sin(angle) * rz - 30;
+
+        dummy.position.set(x, y, z);
+
+        // 座席を円周方向に向ける
+        dummy.rotation.set(
+          0,
+          -angle - Math.PI / 2,
+          0
+        );
+
+        dummy.updateMatrix();
+
+        const colorIndex =
+          Math.floor(Math.random() * colors.length);
+
+        instances[colorIndex].setMatrixAt(
+          counts[colorIndex],
+          dummy.matrix
+        );
+
+        counts[colorIndex]++;
+      }
+    }
+
+    for (let i = 0; i < instances.length; i++) {
+
+      instances[i].count = counts[i];
+
+      instances[i].instanceMatrix.needsUpdate = true;
+
+      instances[i].castShadow = true;
+      instances[i].receiveShadow = true;
+
+      stadiumGroup.add(instances[i]);
+    }
   }
 
-  // =========================
-  // Grandstand Roof
-  // =========================
-
-  const roofMaterial = material(0x263746);
-
-  const outfieldRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(390, 8, 35),
-    roofMaterial
+  // Lower deck seats
+  createSeatDeck(
+    220,
+    180,
+    16,
+    3.5,
+    18,
+    180,
+    [
+      0x285b9b,
+      0x3269aa,
+      0x3d75b8
+    ]
   );
 
-  outfieldRoof.position.set(0, 58, -220);
-
-  stadiumGroup.add(outfieldRoof);
-
-  const leftRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(35, 8, 300),
-    roofMaterial
+  // Upper deck seats
+  createSeatDeck(
+    280,
+    230,
+    15,
+    3.5,
+    72,
+    210,
+    [
+      0x285b9b,
+      0x3269aa,
+      0x3d75b8
+    ]
   );
 
-  leftRoof.position.set(-220, 58, -40);
+  // =================================
+  // Aisle Stairs
+  // =================================
 
-  stadiumGroup.add(leftRoof);
+  function createAisles(
+    innerX,
+    innerZ,
+    outerX,
+    outerZ,
+    y,
+    height
+  ) {
 
-  const rightRoof = new THREE.Mesh(
-    new THREE.BoxGeometry(35, 8, 300),
-    roofMaterial
+    const aisleMaterial = mat(0xb7bec4);
+
+    for (let i = 0; i < 8; i++) {
+
+      const angle =
+        i / 8 * Math.PI * 2;
+
+      const midX =
+        Math.cos(angle) *
+        (innerX + outerX) / 2;
+
+      const midZ =
+        Math.sin(angle) *
+        (innerZ + outerZ) / 2 - 30;
+
+      const aisle = new THREE.Mesh(
+        new THREE.BoxGeometry(
+          outerX - innerX,
+          2,
+          12
+        ),
+        aisleMaterial
+      );
+
+      aisle.position.set(
+        midX,
+        y + height / 2,
+        midZ
+      );
+
+      aisle.rotation.y = -angle;
+
+      stadiumGroup.add(aisle);
+    }
+  }
+
+  createAisles(
+    220, 180,
+    275, 225,
+    18, 45
   );
 
-  rightRoof.position.set(220, 58, -40);
+  createAisles(
+    280, 230,
+    330, 270,
+    72, 48
+  );
 
-  stadiumGroup.add(rightRoof);
+  // =================================
+  // Roof Canopy
+  // =================================
 
-  // =========================
+  function createRoof(
+    innerX,
+    innerZ,
+    outerX,
+    outerZ,
+    y
+  ) {
+
+    const segments = 160;
+    const vertices = [];
+    const indices = [];
+
+    for (let i = 0; i <= segments; i++) {
+
+      const angle =
+        i / segments * Math.PI * 2;
+
+      const innerY =
+        y + Math.sin(angle * 2) * 8;
+
+      const outerY =
+        y + 18 + Math.sin(angle * 2) * 12;
+
+      vertices.push(
+        Math.cos(angle) * innerX,
+        innerY,
+        Math.sin(angle) * innerZ - 30
+      );
+
+      vertices.push(
+        Math.cos(angle) * outerX,
+        outerY,
+        Math.sin(angle) * outerZ - 30
+      );
+    }
+
+    for (let i = 0; i < segments; i++) {
+
+      const a = i * 2;
+
+      indices.push(
+        a, a + 1, a + 2,
+        a + 1, a + 3, a + 2
+      );
+    }
+
+    const geometry = new THREE.BufferGeometry();
+
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(vertices, 3)
+    );
+
+    geometry.setIndex(indices);
+    geometry.computeVertexNormals();
+
+    const roof = new THREE.Mesh(
+      geometry,
+      roofMat
+    );
+
+    roof.material.side = THREE.DoubleSide;
+
+    stadiumGroup.add(roof);
+  }
+
+  createRoof(
+    230, 190,
+    350, 285,
+    125
+  );
+
+  // =================================
+  // Roof Support Columns
+  // =================================
+
+  for (let i = 0; i < 16; i++) {
+
+    const angle =
+      i / 16 * Math.PI * 2;
+
+    const x = Math.cos(angle) * 325;
+    const z = Math.sin(angle) * 265 - 30;
+
+    const column = new THREE.Mesh(
+      new THREE.CylinderGeometry(
+        3.5,
+        4.5,
+        125,
+        12
+      ),
+      mat(0x56616b)
+    );
+
+    column.position.set(
+      x,
+      62,
+      z
+    );
+
+    stadiumGroup.add(column);
+  }
+
+  // =================================
+  // Scoreboard
+  // =================================
+
+  const scoreboard = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      90,
+      38,
+      8
+    ),
+    mat(0x18242c)
+  );
+
+  scoreboard.position.set(
+    0,
+    100,
+    -315
+  );
+
+  stadiumGroup.add(scoreboard);
+
+  const screen = new THREE.Mesh(
+    new THREE.BoxGeometry(
+      78,
+      27,
+      1
+    ),
+    mat(0x143d35)
+  );
+
+  screen.position.set(
+    0,
+    100,
+    -310
+  );
+
+  stadiumGroup.add(screen);
+
+  // =================================
   // Light Towers
-  // =========================
+  // =================================
 
   const lightPositions = [
-    [-175, -150],
-    [175, -150],
-    [-175, 100],
-    [175, 100]
+    [-180, -180],
+    [180, -180],
+    [-180, 100],
+    [180, 100]
   ];
 
   for (const [x, z] of lightPositions) {
 
     const pole = new THREE.Mesh(
       new THREE.CylinderGeometry(
-        2,
-        3,
-        65,
-        8
+        2.5,
+        4,
+        100,
+        10
       ),
-      material(0x66717d)
+      mat(0x66717d)
     );
 
-    pole.position.set(x, 32, z);
+    pole.position.set(x, 50, z);
 
     stadiumGroup.add(pole);
 
     const lamp = new THREE.Mesh(
-      new THREE.BoxGeometry(18, 6, 5),
-      material(0xf5f1d0)
+      new THREE.BoxGeometry(
+        24,
+        8,
+        6
+      ),
+      mat(0xf5f1d0)
     );
 
-    lamp.position.set(x, 67, z);
+    lamp.position.set(x, 103, z);
 
     stadiumGroup.add(lamp);
   }
 
-  // =========================
+  // =================================
   // Chibi Player
-  // =========================
+  // =================================
 
   function createPlayer(
     x,
@@ -573,7 +967,6 @@ try {
 
     const player = new THREE.Group();
 
-    // Body
     const body = new THREE.Mesh(
       new THREE.CylinderGeometry(
         4.5,
@@ -581,7 +974,7 @@ try {
         10,
         12
       ),
-      material(shirtColor)
+      mat(shirtColor)
     );
 
     body.position.y = 8;
@@ -589,14 +982,13 @@ try {
 
     player.add(body);
 
-    // Head
     const head = new THREE.Mesh(
       new THREE.SphereGeometry(
         5.7,
         16,
         12
       ),
-      material(0xf0c49c)
+      mat(0xf0c49c)
     );
 
     head.position.y = 17;
@@ -604,7 +996,6 @@ try {
 
     player.add(head);
 
-    // Cap
     const cap = new THREE.Mesh(
       new THREE.SphereGeometry(
         5.8,
@@ -615,15 +1006,14 @@ try {
         0,
         Math.PI / 2
       ),
-      material(capColor)
+      mat(capColor)
     );
 
     cap.position.y = 21;
 
     player.add(cap);
 
-    // Legs
-    const legMaterial = material(0xf4f4f4);
+    const legMat = mat(0xf4f4f4);
 
     for (const dx of [-2.2, 2.2]) {
 
@@ -634,7 +1024,7 @@ try {
           6,
           8
         ),
-        legMaterial
+        legMat
       );
 
       leg.position.set(dx, 2, 0);
@@ -647,81 +1037,25 @@ try {
     stadiumGroup.add(player);
   }
 
-  // =========================
+  // =================================
   // Defensive Players
-  // =========================
+  // =================================
 
-  const blueShirt = 0x315fb4;
+  const blue = 0x315fb4;
   const blueCap = 0x203d82;
 
-  // Pitcher
-  createPlayer(
-    0,
-    0,
-    blueShirt,
-    blueCap
-  );
+  createPlayer(0, 0, blue, blueCap);
 
-  // First baseman
-  createPlayer(
-    65,
-    5,
-    blueShirt,
-    blueCap
-  );
+  createPlayer(65, 5, blue, blueCap);
+  createPlayer(35, -45, blue, blueCap);
+  createPlayer(-35, -45, blue, blueCap);
+  createPlayer(-65, 5, blue, blueCap);
 
-  // Second baseman
-  createPlayer(
-    35,
-    -45,
-    blueShirt,
-    blueCap
-  );
+  createPlayer(-135, -100, blue, blueCap);
+  createPlayer(0, -160, blue, blueCap);
+  createPlayer(135, -100, blue, blueCap);
 
-  // Shortstop
-  createPlayer(
-    -35,
-    -45,
-    blueShirt,
-    blueCap
-  );
-
-  // Third baseman
-  createPlayer(
-    -65,
-    5,
-    blueShirt,
-    blueCap
-  );
-
-  // Left fielder
-  createPlayer(
-    -135,
-    -100,
-    blueShirt,
-    blueCap
-  );
-
-  // Center fielder
-  createPlayer(
-    0,
-    -160,
-    blueShirt,
-    blueCap
-  );
-
-  // Right fielder
-  createPlayer(
-    135,
-    -100,
-    blueShirt,
-    blueCap
-  );
-
-  // =========================
   // Batter
-  // =========================
-
   createPlayer(
     0,
     homeZ - 12,
@@ -729,15 +1063,15 @@ try {
     0x8c2020
   );
 
-  // =========================
-  // Scale Stadium 2x
-  // =========================
+  // =================================
+  // Stadium Scale
+  // =================================
 
   stadiumGroup.scale.setScalar(2);
 
-  // =========================
+  // =================================
   // Resize
-  // =========================
+  // =================================
 
   window.addEventListener("resize", () => {
 
@@ -752,9 +1086,9 @@ try {
     );
   });
 
-  // =========================
+  // =================================
   // Animation
-  // =========================
+  // =================================
 
   function animate() {
 
@@ -768,7 +1102,7 @@ try {
   animate();
 
   status.textContent =
-    "大型3D球場を表示しました！";
+    "リアルな2層スタンドの球場を表示しました！";
 
 } catch (error) {
   showError(error);
