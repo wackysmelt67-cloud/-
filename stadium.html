@@ -127,9 +127,8 @@ try {
   const scene = new THREE.Scene();
 
   scene.background = new THREE.Color(0x87bfe8);
-  scene.fog = new THREE.Fog(0x87bfe8, 500, 1300);
+  scene.fog = new THREE.Fog(0x87bfe8, 500, 1500);
 
-  // 球場全体をまとめるグループ
   const stadiumGroup = new THREE.Group();
   scene.add(stadiumGroup);
 
@@ -184,7 +183,7 @@ try {
 
   controls.maxPolarAngle = Math.PI * 0.48;
   controls.minDistance = 120;
-  controls.maxDistance = 900;
+  controls.maxDistance = 1000;
 
   // =========================
   // Lighting
@@ -205,6 +204,7 @@ try {
 
   sun.position.set(-120, 200, 100);
   sun.castShadow = true;
+
   scene.add(sun);
 
   // =========================
@@ -281,11 +281,23 @@ try {
   stadiumGroup.add(fence);
 
   // =========================
+  // Diamond Dimensions
+  // =========================
+
+  // 塁間を約1.3倍に拡大
+  const baseDistance = 58.5;
+
+  const homeZ = baseDistance;
+  const firstX = baseDistance;
+  const secondZ = -baseDistance;
+  const thirdX = -baseDistance;
+
+  // =========================
   // Infield Dirt
   // =========================
 
   const dirt = new THREE.Mesh(
-    new THREE.CircleGeometry(65, 4),
+    new THREE.CircleGeometry(84, 4),
     material(0xb87943)
   );
 
@@ -301,7 +313,7 @@ try {
   // =========================
 
   const innerGrass = new THREE.Mesh(
-    new THREE.CircleGeometry(45, 4),
+    new THREE.CircleGeometry(58, 4),
     material(0x2e9146)
   );
 
@@ -319,16 +331,15 @@ try {
   const baseMaterial = material(0xffffff);
 
   const basePositions = [
-    [-45, 1, -45],
-    [45, 1, -45],
-    [45, 1, 45],
-    [-45, 1, 45]
+    [firstX, 1, 0],       // 1塁
+    [0, 1, secondZ],      // 2塁
+    [thirdX, 1, 0]        // 3塁
   ];
 
   for (const [x, y, z] of basePositions) {
 
     const base = new THREE.Mesh(
-      new THREE.BoxGeometry(7, 1.2, 7),
+      new THREE.BoxGeometry(9, 1.5, 9),
       baseMaterial
     );
 
@@ -343,13 +354,25 @@ try {
   // Home Plate
   // =========================
 
+  const homePlateShape = new THREE.Shape();
+
+  homePlateShape.moveTo(-4.5, 4.5);
+  homePlateShape.lineTo(4.5, 4.5);
+  homePlateShape.lineTo(4.5, -1.5);
+  homePlateShape.lineTo(0, -5.5);
+  homePlateShape.lineTo(-4.5, -1.5);
+  homePlateShape.closePath();
+
+  const homePlateGeometry =
+    new THREE.ShapeGeometry(homePlateShape);
+
   const homePlate = new THREE.Mesh(
-    new THREE.BoxGeometry(7, 1, 7),
+    homePlateGeometry,
     baseMaterial
   );
 
-  homePlate.position.set(0, 1, 45);
-  homePlate.rotation.y = Math.PI / 4;
+  homePlate.rotation.x = -Math.PI / 2;
+  homePlate.position.set(0, 1, homeZ);
 
   stadiumGroup.add(homePlate);
 
@@ -359,15 +382,15 @@ try {
 
   const mound = new THREE.Mesh(
     new THREE.CylinderGeometry(
-      12,
       14,
-      2.5,
+      16,
+      3,
       32
     ),
     material(0xc58a56)
   );
 
-  mound.position.set(0, 1.2, 0);
+  mound.position.set(0, 1.5, 0);
   mound.castShadow = true;
 
   stadiumGroup.add(mound);
@@ -377,11 +400,11 @@ try {
   // =========================
 
   const rubber = new THREE.Mesh(
-    new THREE.BoxGeometry(6, 0.7, 1.5),
+    new THREE.BoxGeometry(7, 0.8, 2),
     material(0xffffff)
   );
 
-  rubber.position.set(0, 2.7, 0);
+  rubber.position.set(0, 3.2, 0);
 
   stadiumGroup.add(rubber);
 
@@ -420,18 +443,14 @@ try {
     stadiumGroup.add(line);
   }
 
+  // ホームから外野へ伸びるファウルライン
   makeLine(
-    [0, 0.3, 45],
-    [0, 0.3, -220]
-  );
-
-  makeLine(
-    [0, 0.3, 45],
+    [0, 0.3, homeZ],
     [-220, 0.3, -180]
   );
 
   makeLine(
-    [0, 0.3, 45],
+    [0, 0.3, homeZ],
     [220, 0.3, -180]
   );
 
@@ -446,7 +465,6 @@ try {
     0x43566b
   ];
 
-  // 12段の客席
   for (let row = 0; row < 12; row++) {
 
     const innerRadius = 215 + row * 8;
@@ -478,7 +496,6 @@ try {
 
   const roofMaterial = material(0x263746);
 
-  // Outfield roof
   const outfieldRoof = new THREE.Mesh(
     new THREE.BoxGeometry(390, 8, 35),
     roofMaterial
@@ -488,7 +505,6 @@ try {
 
   stadiumGroup.add(outfieldRoof);
 
-  // Left roof
   const leftRoof = new THREE.Mesh(
     new THREE.BoxGeometry(35, 8, 300),
     roofMaterial
@@ -498,7 +514,6 @@ try {
 
   stadiumGroup.add(leftRoof);
 
-  // Right roof
   const rightRoof = new THREE.Mesh(
     new THREE.BoxGeometry(35, 8, 300),
     roofMaterial
@@ -639,14 +654,69 @@ try {
   const blueShirt = 0x315fb4;
   const blueCap = 0x203d82;
 
-  createPlayer(0, 0, blueShirt, blueCap);
-  createPlayer(45, 0, blueShirt, blueCap);
-  createPlayer(-45, 0, blueShirt, blueCap);
-  createPlayer(-75, -40, blueShirt, blueCap);
-  createPlayer(75, -40, blueShirt, blueCap);
-  createPlayer(-105, -90, blueShirt, blueCap);
-  createPlayer(0, -125, blueShirt, blueCap);
-  createPlayer(105, -90, blueShirt, blueCap);
+  // Pitcher
+  createPlayer(
+    0,
+    0,
+    blueShirt,
+    blueCap
+  );
+
+  // First baseman
+  createPlayer(
+    65,
+    5,
+    blueShirt,
+    blueCap
+  );
+
+  // Second baseman
+  createPlayer(
+    35,
+    -45,
+    blueShirt,
+    blueCap
+  );
+
+  // Shortstop
+  createPlayer(
+    -35,
+    -45,
+    blueShirt,
+    blueCap
+  );
+
+  // Third baseman
+  createPlayer(
+    -65,
+    5,
+    blueShirt,
+    blueCap
+  );
+
+  // Left fielder
+  createPlayer(
+    -135,
+    -100,
+    blueShirt,
+    blueCap
+  );
+
+  // Center fielder
+  createPlayer(
+    0,
+    -160,
+    blueShirt,
+    blueCap
+  );
+
+  // Right fielder
+  createPlayer(
+    135,
+    -100,
+    blueShirt,
+    blueCap
+  );
 
   // =========================
   // Batter
@@ -654,7 +724,7 @@ try {
 
   createPlayer(
     0,
-    42,
+    homeZ - 12,
     0xc83d3d,
     0x8c2020
   );
@@ -698,7 +768,7 @@ try {
   animate();
 
   status.textContent =
-    "2倍サイズの大型3D球場を表示しました！";
+    "大型3D球場を表示しました！";
 
 } catch (error) {
   showError(error);
