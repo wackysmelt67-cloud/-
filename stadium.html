@@ -221,7 +221,6 @@ try {
   const grassDarkMat = mat(0x246f35);
   const dirtMat = mat(0xb87943);
   const concreteMat = mat(0x89949d);
-  const roofMat = mat(0x34414b);
   const whiteMat = mat(0xffffff);
 
   // =================================
@@ -642,101 +641,6 @@ try {
   );
 
   // =================================
-  // Curved Outfield Roof
-  // =================================
-
-  function createRoof() {
-
-    const segments = 120;
-    const vertices = [];
-    const indices = [];
-
-    const innerRadius = 245;
-    const outerRadius = 395;
-    const centerZ = -205;
-
-    for (let i = 0; i <= segments; i++) {
-
-      const angle =
-        Math.PI + Math.PI * i / segments;
-
-      const innerY =
-        128 + Math.sin(angle * 2) * 10;
-
-      const outerY =
-        148 + Math.sin(angle * 2) * 15;
-
-      vertices.push(
-        Math.cos(angle) * innerRadius,
-        innerY,
-        centerZ + Math.sin(angle) * innerRadius
-      );
-
-      vertices.push(
-        Math.cos(angle) * outerRadius,
-        outerY,
-        centerZ + Math.sin(angle) * outerRadius
-      );
-    }
-
-    for (let i = 0; i < segments; i++) {
-
-      const a = i * 2;
-
-      indices.push(
-        a, a + 1, a + 2,
-        a + 1, a + 3, a + 2
-      );
-    }
-
-    const geometry = new THREE.BufferGeometry();
-
-    geometry.setAttribute(
-      "position",
-      new THREE.Float32BufferAttribute(vertices, 3)
-    );
-
-    geometry.setIndex(indices);
-    geometry.computeVertexNormals();
-
-    const roof = new THREE.Mesh(
-      geometry,
-      roofMat
-    );
-
-    roof.material.side = THREE.DoubleSide;
-
-    stadiumGroup.add(roof);
-  }
-
-  createRoof();
-
-  // =================================
-  // Roof Supports
-  // 外野側のみ。キャッチャー側には柱なし。
-  // =================================
-
-  for (let i = 0; i < 9; i++) {
-
-    const angle =
-      Math.PI + Math.PI * i / 8;
-
-    const radius = 365;
-
-    const x = Math.cos(angle) * radius;
-    const z = -205 + Math.sin(angle) * radius;
-
-    const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(3, 5, 145, 10),
-      mat(0x56616b)
-    );
-
-    pole.position.set(x, 72, z);
-
-    stadiumGroup.add(pole);
-  }
-
-  // =================================
   // Scoreboard
   // =================================
 
@@ -937,7 +841,7 @@ try {
   animate();
 
   status.textContent =
-    "外野スタンド完成！円形通路なし・キャッチャー側は柱なし";
+    "外野スタンド完成！屋根・屋根柱なし";
 
 } catch (error) {
   showError(error);
