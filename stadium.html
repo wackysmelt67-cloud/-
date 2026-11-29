@@ -125,23 +125,30 @@ try {
   const scene = new THREE.Scene();
 
   scene.background = new THREE.Color(0x87bfe8);
-  scene.fog = new THREE.Fog(0x87bfe8, 850, 2200);
+
+  // 霧を弱めて外野スタンドを見やすくする
+  scene.fog = new THREE.Fog(
+    0x87bfe8,
+    1500,
+    3500
+  );
 
   const stadiumGroup = new THREE.Group();
   scene.add(stadiumGroup);
 
   // =================================
   // Camera
+  // キャッチャー側・少し高い視点
   // =================================
 
   const camera = new THREE.PerspectiveCamera(
     45,
     host.clientWidth / host.clientHeight,
     0.1,
-    4000
+    5000
   );
 
-  camera.position.set(0, 580, 850);
+  camera.position.set(0, 250, 700);
 
   // =================================
   // Renderer
@@ -178,9 +185,11 @@ try {
   controls.target.set(0, 0, -100);
   controls.enableDamping = true;
   controls.dampingFactor = 0.05;
+
+  // 上空からの視点にも変更可能
   controls.maxPolarAngle = Math.PI * 0.48;
   controls.minDistance = 120;
-  controls.maxDistance = 1800;
+  controls.maxDistance = 2200;
 
   // =================================
   // Lighting
@@ -189,14 +198,14 @@ try {
   const hemi = new THREE.HemisphereLight(
     0xffffff,
     0x435b3b,
-    2.1
+    2.3
   );
 
   scene.add(hemi);
 
   const sun = new THREE.DirectionalLight(
     0xffffff,
-    2.4
+    2.5
   );
 
   sun.position.set(-250, 400, 250);
@@ -263,13 +272,21 @@ try {
   // Outfield Fence
   // =================================
 
-  function createArcLine(radius, centerZ, start, end, y, color) {
+  function createArcLine(
+    radius,
+    centerZ,
+    start,
+    end,
+    y,
+    color
+  ) {
 
     const points = [];
 
     for (let i = 0; i <= 100; i++) {
 
-      const angle = start + (end - start) * i / 100;
+      const angle =
+        start + (end - start) * i / 100;
 
       points.push(
         new THREE.Vector3(
@@ -292,8 +309,10 @@ try {
   }
 
   createArcLine(
-    230, -205,
-    Math.PI, Math.PI * 2,
+    230,
+    -205,
+    Math.PI,
+    Math.PI * 2,
     7,
     0x263746
   );
@@ -539,11 +558,12 @@ try {
     seatCount
   ) {
 
+    // 上段も濃い青色で見やすくする
     const colors = [
-      0x285b9b,
-      0x3269aa,
-      0x3d75b8,
-      0x244c80
+      0x123d78,
+      0x174b91,
+      0x205ba5,
+      0x102f62
     ];
 
     const geometry = new THREE.BoxGeometry(
@@ -555,7 +575,7 @@ try {
     const meshes = colors.map(color =>
       new THREE.InstancedMesh(
         geometry,
-        mat(color),
+        mat(color, 0.65),
         rows * seatCount
       )
     );
@@ -622,6 +642,7 @@ try {
     }
   }
 
+  // Lower seats
   createSeats(
     250,
     -205,
@@ -631,6 +652,7 @@ try {
     180
   );
 
+  // Upper seats
   createSeats(
     315,
     -205,
@@ -661,38 +683,6 @@ try {
   screen.position.set(0, 115, -480);
 
   stadiumGroup.add(screen);
-
-  // =================================
-  // Light Towers
-  // =================================
-
-  const lightPositions = [
-    [-190, -190],
-    [190, -190],
-    [-190, 100],
-    [190, 100]
-  ];
-
-  for (const [x, z] of lightPositions) {
-
-    const pole = new THREE.Mesh(
-      new THREE.CylinderGeometry(2.5, 4, 100, 10),
-      mat(0x66717d)
-    );
-
-    pole.position.set(x, 50, z);
-
-    stadiumGroup.add(pole);
-
-    const lamp = new THREE.Mesh(
-      new THREE.BoxGeometry(24, 8, 6),
-      mat(0xf5f1d0)
-    );
-
-    lamp.position.set(x, 103, z);
-
-    stadiumGroup.add(lamp);
-  }
 
   // =================================
   // Chibi Player
@@ -775,6 +765,8 @@ try {
     player.position.set(x, 0, z);
 
     stadiumGroup.add(player);
+
+    return player;
   }
 
   // =================================
@@ -784,20 +776,24 @@ try {
   const blue = 0x315fb4;
   const blueCap = 0x203d82;
 
+  // Pitcher
   createPlayer(0, 0, blue, blueCap);
 
+  // Infielders
   createPlayer(65, 5, blue, blueCap);
   createPlayer(35, -45, blue, blueCap);
   createPlayer(-35, -45, blue, blueCap);
   createPlayer(-65, 5, blue, blueCap);
 
+  // Outfielders
   createPlayer(-135, -100, blue, blueCap);
   createPlayer(0, -160, blue, blueCap);
   createPlayer(135, -100, blue, blueCap);
 
+  // Batter: home plateのすぐ横に配置
   createPlayer(
-    0,
-    homeZ - 12,
+    -9,
+    homeZ - 2,
     0xc83d3d,
     0x8c2020
   );
@@ -841,7 +837,7 @@ try {
   animate();
 
   status.textContent =
-    "外野スタンド完成！屋根・屋根柱なし";
+    "キャッチャー側視点・屋根なし・柱なし";
 
 } catch (error) {
   showError(error);
