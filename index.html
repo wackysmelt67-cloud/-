@@ -78,6 +78,21 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 .table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);font-size:.88rem}th{color:var(--muted);font-size:.78rem;background:#f7faf8}td strong{font-weight:800}
 .role-tag{display:inline-block;padding:3px 7px;border-radius:999px;background:#f1f4f2;color:#4d5b52;font-size:.73rem;margin:2px 3px 2px 0}
 .footer{color:#7a887f;font-size:.76rem;text-align:center;padding:10px 0 20px}
+
+.stadium-panel{overflow:hidden}
+.stadium-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.stadium-stage{position:relative;width:100%;height:620px;min-height:440px;border-radius:16px;overflow:hidden;background:linear-gradient(#8fc8df 0%,#cbe1e2 48%,#244c36 100%);border:1px solid #cad9cf;touch-action:none}
+#stadiumCanvas{display:block;width:100%;height:100%;outline:none}
+.stadium-overlay{position:absolute;left:12px;top:12px;padding:9px 12px;background:rgba(12,35,24,.78);color:white;border:1px solid rgba(255,255,255,.18);border-radius:11px;font-size:.82rem;pointer-events:none;backdrop-filter:blur(5px)}
+.stadium-controls{position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
+.stadium-controls button{border:1px solid rgba(255,255,255,.25);background:rgba(12,35,24,.82);color:#fff;border-radius:9px;padding:8px 10px;font-size:.78rem;font-weight:750}
+.stadium-help{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(12,35,24,.72);color:#fff;padding:7px 12px;border-radius:99px;font-size:.76rem;white-space:nowrap;pointer-events:none}
+.stadium-legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.legend-chip{font-size:.78rem;color:#405348;background:#f1f6f2;border:1px solid var(--line);padding:6px 9px;border-radius:999px}
+.stadium-error{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#fff;background:linear-gradient(145deg,#183d2b,#294e38)}
+.stadium-error strong{display:block;font-size:1.12rem;margin-bottom:8px}
+@media(max-width:650px){.stadium-stage{height:68vh;min-height:430px}.stadium-overlay{font-size:.73rem}.stadium-controls{max-width:65%}.stadium-controls button{padding:7px 8px;font-size:.72rem}.stadium-help{font-size:.68rem;max-width:92%;white-space:normal;text-align:center}}
+
 @media(max-width:850px){.layout{grid-template-columns:1fr}.roster-panel{position:static}.player-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:540px){.app{padding:13px}.topbar{align-items:flex-start;flex-direction:column}.status-pill{align-self:flex-start}.panel{padding:14px}.player-grid{grid-template-columns:1fr}.roster-row{grid-template-columns:28px minmax(0,1fr) 75px auto;gap:5px;padding:7px}.row-actions{flex-direction:column}.icon-btn{height:24px}.detail-grid{grid-template-columns:1fr}.nav button{flex:1;padding:10px 8px;font-size:.85rem}}
 </style>
@@ -97,6 +112,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 
   <nav class="nav" aria-label="メインメニュー">
     <button class="active" data-view="teamView">チーム編成</button>
+    <button data-view="stadiumView">3D球場</button>
     <button data-view="playersView">選手名鑑</button>
     <button data-view="guideView">ルール・仕様</button>
   </nav>
@@ -142,6 +158,34 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
     </div>
   </section>
 
+  <section id="stadiumView" class="hidden">
+    <div class="panel stadium-panel">
+      <div class="section-head">
+        <div><h2>3D球場・守備配置</h2><p>現在の6人編成を球場に配置します。守備位置は「チーム編成」で変更できます。</p></div>
+        <span class="role-tag">プレビュー版</span>
+      </div>
+      <div class="stadium-toolbar">
+        <button id="refreshStadium" class="btn btn-primary">編成を反映</button>
+        <button id="toggleStadiumNames" class="btn btn-soft">選手名を非表示</button>
+        <button id="resetStadiumCamera" class="btn btn-ghost">視点を戻す</button>
+        <button id="topStadiumCamera" class="btn btn-ghost">上空から見る</button>
+      </div>
+      <div id="stadiumStage" class="stadium-stage">
+        <canvas id="stadiumCanvas" aria-label="3D野球場のプレビュー"></canvas>
+        <div id="stadiumOverlay" class="stadium-overlay">チーム：マイチーム<br>編成：0 / 6人</div>
+        <div class="stadium-controls"><button id="cameraHome">標準視点</button><button id="cameraHigh">高い視点</button></div>
+        <div class="stadium-help">ドラッグ：視点回転　／　スクロール：拡大・縮小</div>
+        <div id="stadiumError" class="stadium-error hidden"><div><strong>3D球場を読み込めませんでした</strong><span id="stadiumErrorText">ネットワークまたはブラウザの設定を確認してください。</span></div></div>
+      </div>
+      <div class="stadium-legend">
+        <span class="legend-chip">緑：選択した6人</span>
+        <span class="legend-chip">白：コンピューター担当（捕手・一塁・三塁）</span>
+        <span class="legend-chip">※屋根や大きな柱のないオープン球場</span>
+      </div>
+      <p class="note">現在は球場と守備位置の確認用です。選手モデルは仮の簡易3Dモデルです。実際の顔・髪型・ユニフォーム番号の再現、走攻守の動作、投球・打撃判定は次の段階で追加します。</p>
+    </div>
+  </section>
+
   <section id="playersView" class="hidden">
     <div class="panel">
       <div class="section-head"><div><h2>選手名鑑</h2><p>能力値は現時点の設定案です。仮の数値は今後の調整で変更できます。</p></div></div>
@@ -171,12 +215,12 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <li>大谷・尾形・脇坂の6枠はコスト60。</li>
       </ul>
       <h2 style="margin-top:22px">実装状況</h2>
-      <p>今回の第1版では、選手データ表示、6枠の編成、重複選択、コスト計算、打順変更、守備位置設定、同じブラウザへの保存を実装しています。</p>
-      <p class="muted small">3D球場、実際の投球・打撃判定、オンラインのルーム一覧・試合同期、通算成績・リプレイ・実況などは、これから順番に実装します。</p>
+      <p>第2版では、選手データ表示、6枠の編成、重複選択、コスト計算、打順変更、守備位置設定、同じブラウザへの保存に加え、3D球場と仮選手モデルの守備配置プレビューを実装しています。</p>
+      <p class="muted small">実際の投球・打撃判定、選手の実写に近い顔モデルや個別ユニフォーム、オンラインのルーム一覧・試合同期、通算成績・リプレイ・実況などは、これから順番に実装します。</p>
     </div>
   </section>
 
-  <div class="footer">ヨゼフ栄冠ナイン — 開発版 v1 / チーム編成</div>
+  <div class="footer">ヨゼフ栄冠ナイン — 開発版 v2 / 3D球場・選手配置</div>
 </div>
 
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -185,11 +229,6 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 <script>
 'use strict';
 
-/* =========================================================
-   選手データ
-   能力の調整は、まずこの PLAYER_DATA を変更してください。
-   status: "確定" または "仮" を付けて、未確定値を区別します。
-   ========================================================= */
 const PLAYER_DATA = [
   {
     id:'yoshida', name:'吉田', cost:60, role:'総合力最強・エース',
@@ -257,6 +296,9 @@ const POSITIONS = [
 const STORAGE_KEY = 'yoseph_eikannain_team_v1';
 const $ = id => document.getElementById(id);
 let selectedTeam = [];
+window.yosephCurrentTeam = () => selectedTeam.map(slot=>({...slot}));
+window.yosephGetPlayer = id => PLAYER_DATA.find(player=>player.id===id);
+window.yosephCurrentCost = () => selectedTeam.reduce((sum,slot)=>sum+(PLAYER_DATA.find(player=>player.id===slot.playerId)?.cost||0),0);
 let draggedIndex = null;
 
 function playerById(id){return PLAYER_DATA.find(p=>p.id===id);}
@@ -265,7 +307,6 @@ function statText(value, player){
   return String(value ?? '—');
 }
 function isConfirmed(player,key){return player.confirmed?.includes(key) || player.confirmed?.includes('all');}
-function statLabel(value, confirmed){return `${value}${confirmed?'':'（仮）'}`;}
 function showNotice(message,type='ok'){
   const el=$('teamNotice');
   el.textContent=message;
@@ -342,6 +383,7 @@ function renderRoster(){
     row.addEventListener('dragleave',()=>row.classList.remove('over'));
     row.addEventListener('drop',e=>{e.preventDefault();row.classList.remove('over');const to=Number(row.dataset.index);if(draggedIndex!==null&&draggedIndex!==to)reorderPlayer(draggedIndex,to);});
   });
+  window.refreshStadium?.();
 }
 function renderAll(){renderPlayerCards();renderRoster();renderPlayerTable();}
 function addPlayer(id){
@@ -406,15 +448,14 @@ function clearTeam(){
   selectedTeam=[];renderRoster();showNotice('編成をクリアしました。');
 }
 function switchView(id){
-  ['teamView','playersView','guideView'].forEach(viewId=>$(viewId).classList.toggle('hidden',viewId!==id));
+  ['teamView','stadiumView','playersView','guideView'].forEach(viewId=>$(viewId).classList.toggle('hidden',viewId!==id));
   document.querySelectorAll('.nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.view===id));
+  if(id==='stadiumView')window.showStadium?.();
 }
 document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>switchView(btn.dataset.view)));
 $('saveTeam').addEventListener('click',saveTeam);
 $('clearTeam').addEventListener('click',clearTeam);
 
-/* Firebase匿名認証は、次段階のオンライン機能に向けて維持します。
-   今回のチーム編成保存先は同じブラウザ内の localStorage です。 */
 const firebaseConfig={
   apiKey:"AIzaSyBttBgEwTF2XTAQKjABBg3SS8CnM2ZYJM5c",
   authDomain:"stj-baseball.firebaseapp.com",
@@ -440,5 +481,284 @@ try{
 loadTeam();
 renderAll();
 </script>
+
+<script type="module">
+(async function(){
+  const stage=document.getElementById('stadiumStage');
+  const canvas=document.getElementById('stadiumCanvas');
+  const errorBox=document.getElementById('stadiumError');
+  const errorText=document.getElementById('stadiumErrorText');
+  if(!stage||!canvas)return;
+
+  let THREE;
+  try{
+    THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  }catch(error){
+    errorBox.classList.remove('hidden');
+    errorText.textContent='Three.jsを読み込めませんでした。インターネット接続を確認してページを再読み込みしてください。';
+    console.error(error);
+    return;
+  }
+
+  let scene,camera,renderer,playerGroup,stadiumReady=false,labelsVisible=true,animationId=0;
+  let target=new THREE.Vector3(0,0,-7),distance=112,theta=.60,phi=.98;
+  let pointerDown=false,lastX=0,lastY=0,activePointer=null;
+  const playerPosition={
+    P:[0,0,24], '2B':[6,0,11], SS:[-6,0,11], LF:[-30,0,-12], CF:[0,0,-32], RF:[30,0,-12]
+  };
+  const $id=id=>document.getElementById(id);
+
+  function material(color,roughness=.82){return new THREE.MeshStandardMaterial({color,roughness});}
+  function addLine(points,color='#ffffff',opacity=1){
+    const geometry=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p)));
+    const line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color,transparent:opacity<1,opacity}));scene.add(line);return line;
+  }
+  function addGroundShape(points,color,y=.08){
+    const shape=new THREE.Shape();
+    shape.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+    shape.closePath();
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape,32),material(color));
+    mesh.rotation.x=-Math.PI/2;mesh.position.y=y;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+  }
+  function createField(){
+    scene.background=new THREE.Color('#9bc9dc');
+    scene.fog=new THREE.Fog('#a9cbd5',115,210);
+    const hemi=new THREE.HemisphereLight(0xe8f6ff,0x34513b,2.0);scene.add(hemi);
+    const sun=new THREE.DirectionalLight(0xfff1d6,2.1);sun.position.set(-35,75,40);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),material('#315b3b'));
+    ground.rotation.x=-Math.PI/2;ground.position.y=-.25;ground.receiveShadow=true;scene.add(ground);
+
+    const fieldShape=new THREE.Shape();
+    fieldShape.moveTo(0,-38);
+    fieldShape.lineTo(-13,-24);
+    fieldShape.lineTo(-43,8);
+    fieldShape.quadraticCurveTo(-37,47,0,56);
+    fieldShape.quadraticCurveTo(37,47,43,8);
+    fieldShape.lineTo(13,-24);
+    fieldShape.closePath();
+    const grass=new THREE.Mesh(new THREE.ShapeGeometry(fieldShape,48),material('#397d43'));
+    grass.rotation.x=-Math.PI/2;grass.position.y=.02;grass.receiveShadow=true;scene.add(grass);
+
+    for(let i=0;i<7;i++){
+      const stripe=new THREE.Mesh(new THREE.PlaneGeometry(7,78),new THREE.MeshStandardMaterial({color:i%2?'#43874b':'#367640',roughness:1,transparent:true,opacity:.36}));
+      stripe.rotation.x=-Math.PI/2;stripe.position.set(-21+i*7,.035,-8);scene.add(stripe);
+    }
+
+    addGroundShape([[0,-43],[19,-24],[0,-5],[-19,-24]],'#b88755',.07);
+    const mound=new THREE.Mesh(new THREE.CircleGeometry(4.1,32),material('#c99b67'));
+    mound.rotation.x=-Math.PI/2;mound.position.set(0,.11,24);scene.add(mound);
+    const moundTop=new THREE.Mesh(new THREE.CircleGeometry(2.3,32),material('#d5aa76'));
+    moundTop.rotation.x=-Math.PI/2;moundTop.position.set(0,.13,24);scene.add(moundTop);
+    const rubber=new THREE.Mesh(new THREE.BoxGeometry(1.8,.13,.25),material('#f6f5e9'));
+    rubber.position.set(0,.26,24);scene.add(rubber);
+
+    const home=[0,.17,36],first=[12,.17,24],second=[0,.17,12],third=[-12,.17,24];
+    addLine([home,third,[-45,.16,-10]],'#fff9e8',.94);
+    addLine([home,first,[45,.16,-10]],'#fff9e8',.94);
+    function base(x,z,rotation=0){
+      const b=new THREE.Mesh(new THREE.BoxGeometry(1.55,.18,1.55),material('#fffdf2'));
+      b.position.set(x,.2,z);b.rotation.y=rotation;b.castShadow=true;scene.add(b);
+    }
+    base(first[0],first[2],Math.PI/4);base(second[0],second[2],Math.PI/4);base(third[0],third[2],Math.PI/4);
+    const homeShape=new THREE.Shape();homeShape.moveTo(-.95,-.65);homeShape.lineTo(.95,-.65);homeShape.lineTo(.95,.15);homeShape.lineTo(0,1.05);homeShape.lineTo(-.95,.15);homeShape.closePath();
+    const homePlate=new THREE.Mesh(new THREE.ShapeGeometry(homeShape),material('#fffdf2'));
+    homePlate.rotation.x=-Math.PI/2;homePlate.position.set(0,.19,36);scene.add(homePlate);
+
+    function groundLine(x1,z1,x2,z2){
+      const geometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1,.18,z1),new THREE.Vector3(x2,.18,z2)]);
+      const line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color:'#f6f0dc'}));scene.add(line);
+    }
+    groundLine(-3.5,34,-3.5,39);groundLine(-3.5,39,-1.5,39);groundLine(-1.5,39,-1.5,34);
+    groundLine(1.5,34,1.5,39);groundLine(1.5,39,3.5,39);groundLine(3.5,39,3.5,34);
+    groundLine(-2.5,42,2.5,42);groundLine(-2.5,42,-2.5,44);groundLine(2.5,42,2.5,44);
+
+    const fenceMat=material('#174d31');
+    for(let i=0;i<34;i++){
+      const a1=-1.12+(2.24*i/34),a2=-1.12+(2.24*(i+1)/34);
+      const x1=46*Math.sin(a1),z1=-14-38*Math.cos(a1);
+      const x2=46*Math.sin(a2),z2=-14-38*Math.cos(a2);
+      const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
+      const wall=new THREE.Mesh(new THREE.BoxGeometry(len,2.25,.48),fenceMat);
+      wall.position.set((x1+x2)/2,1.12,(z1+z2)/2);wall.rotation.y=Math.atan2(-dz,dx);wall.castShadow=true;scene.add(wall);
+    }
+    const wallTop=[];
+    for(let i=0;i<=60;i++){const a=-1.12+2.24*i/60;wallTop.push([46*Math.sin(a),2.35,-14-38*Math.cos(a)]);}
+    addLine(wallTop,'#e6e9db',.9);
+
+    const crowdGeo=new THREE.BoxGeometry(.86,.72,.68);
+    const crowdMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1});
+    const crowd=[];
+    const crowdColors=['#536d78','#8b9b8e','#b2a17a','#637e69','#9d7770','#d0d0c2'];
+    for(let row=0;row<8;row++){
+      const radius=65+row*1.85;
+      for(let col=0;col<47;col++){
+        const a=-1.16+(2.32*col/46);
+        const x=radius*Math.sin(a),z=2-radius*Math.cos(a);
+        const y=1.2+row*.76;
+        crowd.push({x,y,z,a,color:crowdColors[(row*7+col*3)%crowdColors.length]});
+      }
+    }
+    const seats=new THREE.InstancedMesh(crowdGeo,crowdMat,crowd.length);
+    const dummy=new THREE.Object3D();
+    crowd.forEach((c,i)=>{
+      dummy.position.set(c.x,c.y,c.z);dummy.rotation.y=c.a;dummy.updateMatrix();seats.setMatrixAt(i,dummy.matrix);seats.setColorAt(i,new THREE.Color(c.color));
+    });
+    seats.instanceMatrix.needsUpdate=true;if(seats.instanceColor)seats.instanceColor.needsUpdate=true;scene.add(seats);
+
+    const rail=[];for(let i=0;i<=50;i++){const a=-1.16+2.32*i/50;rail.push([84*Math.sin(a),7.5,2-84*Math.cos(a)]);}addLine(rail,'#d9e0d8',.65);
+    const board=new THREE.Mesh(new THREE.BoxGeometry(15,6,.8),material('#173e2b'));
+    board.position.set(0,8,-76);scene.add(board);
+    const boardFrame=new THREE.Mesh(new THREE.BoxGeometry(15.5,6.5,.25),material('#d7ded6'));
+    boardFrame.position.set(0,8,-76.42);scene.add(boardFrame);
+    const boardInner=new THREE.Mesh(new THREE.BoxGeometry(14.7,5.6,.18),material('#173e2b'));
+    boardInner.position.set(0,8,-76.2);scene.add(boardInner);
+    addTextSprite('YOZEF STADIUM',0,8.2,-75.45,8.5,.8,'#f8f4dd','#173e2b',false);
+  }
+
+  function addTextSprite(text,x,y,z,width=4.5,height=.9,color='#ffffff',background='#173e2b',isPlayerLabel=true){
+    const c=document.createElement('canvas');c.width=512;c.height=128;
+    const ctx=c.getContext('2d');ctx.fillStyle=background;ctx.globalAlpha=.88;ctx.fillRect(0,0,512,128);ctx.globalAlpha=1;
+    ctx.fillStyle=color;ctx.font='bold 54px system-ui, sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(text,256,66,480);
+    const tex=new THREE.CanvasTexture(c);tex.colorSpace=THREE.SRGBColorSpace;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false}));
+    sprite.position.set(x,y,z);sprite.scale.set(width,height,1);
+    if(isPlayerLabel){sprite.userData.isNameLabel=true;(playerGroup||scene).add(sprite);}else scene.add(sprite);
+    return sprite;
+  }
+
+  function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
+    const group=new THREE.Group();
+    const jersey=material(empty?'#9ba99e':cpu?'#e4e7e5':'#174f9a');
+    const pants=material(cpu?'#d9dfdd':'#f2f3ed');
+    const skin=material('#d5a77f');
+    const cap=material(cpu?'#64716a':'#153f79');
+    const shoe=material('#202823');
+    const addMesh=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;group.add(m);return m;};
+    addMesh(new THREE.CylinderGeometry(.14,.12,.66,8),pants,-.17,.42,0);
+    addMesh(new THREE.CylinderGeometry(.14,.12,.66,8),pants,.17,.42,0);
+    addMesh(new THREE.BoxGeometry(.32,.13,.48),shoe,-.17,.09,.08);
+    addMesh(new THREE.BoxGeometry(.32,.13,.48),shoe,.17,.09,.08);
+    addMesh(new THREE.CylinderGeometry(.28,.34,.76,10),jersey,0,1.14,0);
+    const leftArm=addMesh(new THREE.CylinderGeometry(.105,.12,.62,8),jersey,-.38,1.18,0);leftArm.rotation.z=-.22;
+    const rightArm=addMesh(new THREE.CylinderGeometry(.105,.12,.62,8),jersey,.38,1.18,0);rightArm.rotation.z=.22;
+    addMesh(new THREE.SphereGeometry(.27,14,12),skin,0,1.78,0);
+    addMesh(new THREE.CylinderGeometry(.29,.29,.12,12),cap,0,2.01,0);
+    addMesh(new THREE.BoxGeometry(.42,.055,.23),cap,0,1.99,.22);
+    addMesh(new THREE.BoxGeometry(.10,.36,.035),material('#ffffff'),0,1.13,.35);
+    group.position.set(position[0],position[1],position[2]);
+    group.scale.setScalar(empty?.86:1);
+    if(cpu)group.rotation.y=Math.PI;
+    (playerGroup||scene).add(group);
+    const label=cpu?`CPU ${player.name}`:empty?'未配置':`${slotNumber}番 ${player.name}`;
+    const tag=addTextSprite(label,position[0],3.25,position[2],4.7,.82,empty?'#e5ede7':'#ffffff',cpu?'#4b5c54':'#123c2a');
+    tag.visible=labelsVisible;
+    return group;
+  }
+
+  function clearPlayerGroup(){
+    if(!playerGroup)return;
+    for(const child of [...playerGroup.children]){
+      playerGroup.remove(child);
+      child.traverse?.(obj=>{
+        if(obj.geometry)obj.geometry.dispose();
+        if(obj.material){
+          if(Array.isArray(obj.material))obj.material.forEach(m=>{m.map?.dispose();m.dispose();});
+          else{obj.material.map?.dispose();obj.material.dispose();}
+        }
+      });
+    }
+  }
+
+  function refreshLineup(){
+    if(!stadiumReady)return;
+    clearPlayerGroup();
+    const current=window.yosephCurrentTeam?.()||[];
+    const getPlayer=window.yosephGetPlayer;
+    const used=new Set();
+    current.forEach((slot,index)=>{
+      const pos=slot.position;
+      if(!playerPosition[pos])return;
+      const player=getPlayer?.(slot.playerId);
+      if(player){createPlayerModel(player,index+1,playerPosition[pos],false,false);used.add(pos);}
+    });
+    Object.entries(playerPosition).forEach(([pos,coords])=>{
+      if(!used.has(pos))createPlayerModel({name:'未配置'},' ',coords,false,true);
+    });
+    createPlayerModel({name:'捕手'},'', [0,0,42],true,false);
+    createPlayerModel({name:'一塁手'},'', [18,0,24],true,false);
+    createPlayerModel({name:'三塁手'},'', [-18,0,24],true,false);
+    const teamName=document.getElementById('teamName')?.value?.trim()||'マイチーム';
+    const cost=window.yosephCurrentCost?.()??0;
+    const overlay=document.getElementById('stadiumOverlay');
+    overlay.innerHTML=`チーム：${escapeText(teamName)}<br>編成：${current.length} / 6人　・　コスト：${cost} / 60`;
+  }
+  function escapeText(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+  function updateCamera(){
+    if(!camera)return;
+    const x=target.x+distance*Math.sin(phi)*Math.sin(theta);
+    const y=target.y+distance*Math.cos(phi);
+    const z=target.z+distance*Math.sin(phi)*Math.cos(theta);
+    camera.position.set(x,y,z);camera.lookAt(target);
+  }
+  function setCamera(mode){
+    if(mode==='top'){theta=0;phi=.22;distance=125;}
+    else if(mode==='high'){theta=.58;phi=.68;distance=112;}
+    else{theta=.60;phi=.98;distance=112;}
+    updateCamera();
+  }
+  function resize(){
+    if(!renderer||!camera)return;
+    const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  }
+  function animate(){
+    animationId=requestAnimationFrame(animate);
+    if(renderer&&scene&&camera)renderer.render(scene,camera);
+  }
+  function init(){
+    if(stadiumReady)return;
+    try{
+      scene=new THREE.Scene();
+      camera=new THREE.PerspectiveCamera(42,1,.1,320);
+      renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+      renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace=THREE.SRGBColorSpace;
+      renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+      createField();
+      playerGroup=new THREE.Group();scene.add(playerGroup);
+      stadiumReady=true;resize();setCamera('home');refreshLineup();animate();
+      errorBox.classList.add('hidden');
+    }catch(error){
+      console.error(error);errorBox.classList.remove('hidden');errorText.textContent='3D表示を開始できませんでした。ブラウザのWebGL設定を確認してください。';
+    }
+  }
+  window.showStadium=function(){init();resize();refreshLineup();};
+  window.refreshStadium=refreshLineup;
+  window.addEventListener('resize',resize);
+  canvas.addEventListener('pointerdown',event=>{if(!stadiumReady)return;pointerDown=true;activePointer=event.pointerId;lastX=event.clientX;lastY=event.clientY;canvas.setPointerCapture(event.pointerId);});
+  canvas.addEventListener('pointermove',event=>{
+    if(!pointerDown||event.pointerId!==activePointer)return;
+    const dx=event.clientX-lastX,dy=event.clientY-lastY;lastX=event.clientX;lastY=event.clientY;
+    theta-=dx*.006;phi=Math.max(.25,Math.min(1.42,phi+dy*.005));updateCamera();
+  });
+  function endPointer(event){if(event.pointerId===activePointer){pointerDown=false;activePointer=null;}}
+  canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);
+  canvas.addEventListener('wheel',event=>{if(!stadiumReady)return;event.preventDefault();distance=Math.max(66,Math.min(155,distance+event.deltaY*.055));updateCamera();},{passive:false});
+  document.getElementById('refreshStadium').addEventListener('click',()=>{window.refreshStadium();});
+  document.getElementById('resetStadiumCamera').addEventListener('click',()=>setCamera('home'));
+  document.getElementById('cameraHome').addEventListener('click',()=>setCamera('home'));
+  document.getElementById('cameraHigh').addEventListener('click',()=>setCamera('high'));
+  document.getElementById('topStadiumCamera').addEventListener('click',()=>setCamera('top'));
+  document.getElementById('toggleStadiumNames').addEventListener('click',event=>{
+    labelsVisible=!labelsVisible;event.currentTarget.textContent=labelsVisible?'選手名を非表示':'選手名を表示';
+    playerGroup?.children.filter(obj=>obj.userData?.isNameLabel).forEach(obj=>obj.visible=labelsVisible);
+  });
+})();
+</script>
+
 </body>
 </html>
