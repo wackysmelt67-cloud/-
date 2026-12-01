@@ -129,6 +129,15 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView .auto-match-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 #matchView .auto-match-controls button{border:0;border-radius:10px;padding:10px 14px;font-weight:800}
 #matchView .decision-panel{border:2px solid #c28a25;background:#fff8e9;border-radius:14px;padding:14px;margin:12px 0}
+.match-stadium-host{display:none}
+#matchView.match-active .match-stadium-host{display:block;margin:14px 0}
+#matchView.match-active #stadiumStage{height:clamp(360px,58vw,620px);min-height:360px}
+#matchView.match-active .stadium-controls,#matchView.match-active .stadium-help{display:none}
+#matchView.match-active #matchDecisionPanel{position:absolute;z-index:5;left:50%;bottom:18px;transform:translateX(-50%);width:min(92%,560px);margin:0;background:rgba(255,248,233,.96);box-shadow:0 8px 28px rgba(0,0,0,.28)}
+#matchView.match-active #stadiumStage{overflow:visible}
+#matchView.match-active #stadiumStage .stadium-overlay{z-index:2}
+@media(max-width:600px){#matchView.match-active #stadiumStage{height:390px;min-height:340px}#matchView.match-active #matchDecisionPanel{bottom:10px;padding:10px}}
+
 #matchView .decision-panel h3{margin:0 0 6px;color:#815515}
 #matchView .decision-panel p{margin:4px 0 10px;font-size:.88rem}
 #matchView .decision-panel button{border:0;border-radius:10px;padding:10px 14px;background:#176b3a;color:white;font-weight:800}
@@ -209,6 +218,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <button id="resetStadiumCamera" class="btn btn-ghost">視点を戻す</button>
         <button id="topStadiumCamera" class="btn btn-ghost">上空から見る</button>
       </div>
+      <div id="stadiumStageHome"></div>
       <div id="stadiumStage" class="stadium-stage">
         <canvas id="stadiumCanvas" aria-label="3D野球場のプレビュー"></canvas>
         <div id="stadiumOverlay" class="stadium-overlay">チーム：マイチーム<br>編成：0 / 6人</div>
@@ -270,7 +280,9 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
       <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
+      <div id="matchStadiumHost" class="match-stadium-host"></div>
       <div class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
+      <div id="matchDecisionPanelHome"></div>
       <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3>重要場面：監督の指示</h3><p id="matchDecisionText">得点圏に走者がいます。打撃・投球の指示を確認してください。</p><button id="matchDecisionResume">指示を決定して試合再開</button></div>
     </div>
     <div class="panel">
@@ -552,9 +564,22 @@ function clearTeam(){
   selectedTeam=[];renderRoster();showNotice('編成をクリアしました。');
 }
 function switchView(id){
+  const stage=$('stadiumStage'),stageHome=$('stadiumStageHome'),matchHost=$('matchStadiumHost');
+  const decision=$('matchDecisionPanel'),decisionHome=$('matchDecisionPanelHome');
+  if(id==='matchView'){
+    matchHost.appendChild(stage);
+    stage.appendChild(decision);
+    $('matchView').classList.add('match-active');
+    requestAnimationFrame(()=>window.resizeStadium?.());
+  }else{
+    stageHome.appendChild(stage);
+    decisionHome.appendChild(decision);
+    $('matchView').classList.remove('match-active');
+  }
   ['teamView','stadiumView','playersView','guideView','matchView'].forEach(viewId=>$(viewId).classList.toggle('hidden',viewId!==id));
   document.querySelectorAll('.nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.view===id));
   if(id==='stadiumView')window.showStadium?.();
+  if(id==='matchView')window.showStadium?.();
 }
 document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>switchView(btn.dataset.view)));
 $('saveTeam').addEventListener('click',saveTeam);
@@ -1168,6 +1193,7 @@ renderAll();
       console.error(error);errorBox.classList.remove('hidden');errorText.textContent='3D表示を開始できませんでした。ブラウザのWebGL設定を確認してください。';
     }
   }
+  window.resizeStadium=resize;
   window.showStadium=function(){init();resize();refreshLineup();};
   window.refreshStadium=refreshLineup;
   window.addEventListener('resize',resize);
