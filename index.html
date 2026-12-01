@@ -774,7 +774,7 @@ renderAll();
     if(!mg)return;
     byId('matchUserScore').textContent=mg.scores[0];byId('matchCpuScore').textContent=mg.scores[1];
     byId('matchScoreboard').textContent=teamName()+' '+mg.scores[0]+'－'+mg.scores[1]+' CPU　｜　'+mg.inning+'回'+(mg.half?'裏':'表')+(mg.finished?'・試合終了':'');
-    byId('matchLineups').innerHTML=mg.teams.map((roster,side)=>{const active=mg.batIndex[side]%roster.length;return '<div class="match-lineup-side"><strong>'+(side===0?escapeHtml(teamName()):'CPUチーム')+(side===mg.half?'【攻撃中】':'【守備中】')+'</strong>'+roster.map((slot,i)=>'<div class="'+(i===active?'active':'')+'">'+(i+1)+'番 '+escapeHtml(player(slot.playerId)?.name||'選手')+(i===active?' ◀ 打席':'')+'</div>').join('')+'</div>';}).join('');
+    byId('matchLineups').innerHTML=mg.teams.map((roster,side)=>{const active=mg.batIndex[side]%roster.length;return '<div class="match-lineup-side"><strong>'+(side===0?escapeHtml(teamName()):'CPUチーム')+(side===mg.half?'【攻撃中】':'【守備中】')+'</strong>'+roster.map((slot,i)=>'<div class="'+(i===active?'active':'')+'">'+(i+1)+'番 '+escapeHtml(player(slot.playerId)?.name||'選手')+(i===active?(side===mg.half?' ◀ 打席':' ◀ 次打者'):'')+'</div>').join('')+'</div>';}).join('');
     byId('matchTitle').textContent=mg.finished?'試合終了':`${mg.inning}回${mg.half?'裏':'表'}：${mg.half?'CPU攻撃・自チーム守備':'自チーム攻撃・CPU守備'}`;
     byId('matchCount').textContent=`${mg.outs}アウト / ${mg.balls}ボール ${mg.strikes}ストライク`;
     byId('matchBases').innerHTML=[1,2,0].map(i=>`<div class="base-cell">${['一塁','二塁','三塁'][i]} ${mg.bases[i]?'●':'◇'}</div>`).join('');
