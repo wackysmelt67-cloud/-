@@ -192,8 +192,8 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <div id="stadiumStage" class="stadium-stage">
         <canvas id="stadiumCanvas" aria-label="3D野球場のプレビュー"></canvas>
         <div id="stadiumOverlay" class="stadium-overlay">チーム：マイチーム<br>編成：0 / 6人</div>
-        <div class="stadium-controls"><button id="cameraHome">標準視点</button><button id="cameraHigh">高い視点</button></div>
-        <div class="stadium-help">ドラッグ：視点回転　／　スクロール：拡大・縮小</div>
+        <div class="stadium-controls"><button id="cameraHome">標準視点</button><button id="cameraHigh">高い視点</button><button id="zoomInStadium" aria-label="拡大">＋</button><button id="zoomOutStadium" aria-label="縮小">－</button></div>
+        <div class="stadium-help">1本指：視点回転　／　2本指：拡大・縮小</div>
         <div id="stadiumError" class="stadium-error hidden"><div><strong>3D球場を読み込めませんでした</strong><span id="stadiumErrorText">ネットワークまたはブラウザの設定を確認してください。</span></div></div>
       </div>
       <div class="stadium-legend">
@@ -747,7 +747,8 @@ renderAll();
 
   let scene,camera,renderer,playerGroup,stadiumReady=false,labelsVisible=true,animationId=0;
   let target=new THREE.Vector3(0,0,-7),distance=112,theta=.60,phi=.98;
-  let pointerDown=false,lastX=0,lastY=0,activePointer=null;
+  const activePointers=new Map();
+  let lastX=0,lastY=0,pinchStartGap=0,pinchStartDistance=112;
   const playerPosition={
     P:[0,0,24], '2B':[6,0,11], SS:[-6,0,11], LF:[-30,0,-12], CF:[0,0,-32], RF:[30,0,-12]
   };
@@ -1045,19 +1046,58 @@ renderAll();
   window.showStadium=function(){init();resize();refreshLineup();};
   window.refreshStadium=refreshLineup;
   window.addEventListener('resize',resize);
-  canvas.addEventListener('pointerdown',event=>{if(!stadiumReady)return;pointerDown=true;activePointer=event.pointerId;lastX=event.clientX;lastY=event.clientY;canvas.setPointerCapture(event.pointerId);});
+  function pointerGap(){
+    const pts=[...activePointers.values()];
+    if(pts.length<2)return 0;
+    return Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
+  }
+  canvas.addEventListener('pointerdown',event=>{
+    if(!stadiumReady)return;
+    activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    try{canvas.setPointerCapture(event.pointerId);}catch(_){}
+    if(activePointers.size===1){lastX=event.clientX;lastY=event.clientY;}
+    if(activePointers.size===2){pinchStartGap=pointerGap();pinchStartDistance=distance;}
+  });
   canvas.addEventListener('pointermove',event=>{
-    if(!pointerDown||event.pointerId!==activePointer)return;
-    const dx=event.clientX-lastX,dy=event.clientY-lastY;lastX=event.clientX;lastY=event.clientY;
+    if(!stadiumReady||!activePointers.has(event.pointerId))return;
+    const previous=activePointers.get(event.pointerId);
+    activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
+    if(activePointers.size>=2){
+      const gap=pointerGap();
+      if(pinchStartGap>0&&gap>0){
+        const mobile=isPortraitScreen();
+        distance=Math.max(mobile?90:66,Math.min(mobile?190:155,pinchStartDistance*pinchStartGap/gap));
+        updateCamera();
+      }
+      return;
+    }
+    const dx=event.clientX-previous.x,dy=event.clientY-previous.y;
+    lastX=event.clientX;lastY=event.clientY;
     theta-=dx*.006;phi=Math.max(.25,Math.min(1.42,phi+dy*.005));updateCamera();
   });
-  function endPointer(event){if(event.pointerId===activePointer){pointerDown=false;activePointer=null;}}
-  canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);
-  canvas.addEventListener('wheel',event=>{if(!stadiumReady)return;event.preventDefault();const mobile=isPortraitScreen();distance=Math.max(mobile?90:66,Math.min(mobile?190:155,distance+event.deltaY*.055));updateCamera();},{passive:false});
+  function endPointer(event){
+    activePointers.delete(event.pointerId);
+    if(activePointers.size===1){
+      const p=[...activePointers.values()][0];lastX=p.x;lastY=p.y;
+    }
+    if(activePointers.size<2)pinchStartGap=0;
+  }
+  canvas.addEventListener('pointerup',endPointer);
+  canvas.addEventListener('pointercancel',endPointer);
+  canvas.addEventListener('lostpointercapture',endPointer);
+  function zoomStadium(amount){
+    if(!stadiumReady)return;
+    const mobile=isPortraitScreen();
+    distance=Math.max(mobile?90:66,Math.min(mobile?190:155,distance+amount));
+    updateCamera();
+  }
+  canvas.addEventListener('wheel',event=>{if(!stadiumReady)return;event.preventDefault();zoomStadium(event.deltaY*.055);},{passive:false});
   document.getElementById('refreshStadium').addEventListener('click',()=>{window.refreshStadium();});
   document.getElementById('resetStadiumCamera').addEventListener('click',()=>setCamera('home'));
   document.getElementById('cameraHome').addEventListener('click',()=>setCamera('home'));
   document.getElementById('cameraHigh').addEventListener('click',()=>setCamera('high'));
+  document.getElementById('zoomInStadium').addEventListener('click',()=>zoomStadium(-12));
+  document.getElementById('zoomOutStadium').addEventListener('click',()=>zoomStadium(12));
   document.getElementById('topStadiumCamera').addEventListener('click',()=>setCamera('top'));
   document.getElementById('toggleStadiumNames').addEventListener('click',event=>{
     labelsVisible=!labelsVisible;event.currentTarget.textContent=labelsVisible?'選手名を非表示':'選手名を表示';
