@@ -726,7 +726,7 @@ renderAll();
   function enterMatchStageMode(){
     const host=byId('matchStadiumHost'),overlay=byId('matchOverlayControls');
     host.appendChild(byId('matchTacticsControls'));
-    host.appendChild(byId('matchPitcherField'));
+    byId('matchTacticsControls').appendChild(byId('matchPitcherField'));
     overlay.appendChild(byId('matchAutoControls'));
     overlay.appendChild(byId('matchReset'));
     byId('matchView').classList.add('match-playing');
