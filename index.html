@@ -1023,15 +1023,18 @@ renderAll();
         if(hitRoll<homeRunRate)bases=4;
         else if(hitRoll<homeRunRate+doubleRate)bases=2;
         else if(hitRoll<homeRunRate+doubleRate+tripleRate)bases=3;
-        mg.stats[side][batterIdx].ab++;mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;
+        const fieldingError=bases===1&&Math.random()<.06;
+        mg.stats[side][batterIdx].ab++;if(!fieldingError){mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;}
         const oldBases=mg.bases.slice();
         const runs=advanceHit(bases,side,batterIdx);
-        const direction=Math.floor(Math.random()*6);await (window.playFieldingAnimation?.({bases,half:side,kind:'hit',direction})||Promise.resolve());
+        const direction=Math.floor(Math.random()*6);
+        const fielderName=await (window.playFieldingAnimation?.({bases,half:side,kind:'hit',direction})||Promise.resolve('守備選手'));
         const hitName=['','ヒット','ツーベース','スリーベース','ホームラン'][bases];
         const basesLoaded=oldBases.every(r=>r!==null&&r!==undefined);
         const leadoff=batterIdx===mg.inningStartBatIndex[side]&&mg.outs===0&&oldBases.every(r=>r===null||r===undefined);
         let resultLabel='';
-        if(bases===4){
+        if(fieldingError){resultLabel=`${fielderName||'守備選手'}のエラー！`;showPlayCall(resultLabel,'fine-play');}
+        else if(bases===4){
           resultLabel=basesLoaded?'満塁ホームラン！':leadoff?'先頭打者ホームラン！':runs>=3?'3ランホームラン！':runs===2?'2ランホームラン！':'ホームラン！';
           showPlayCall(`${resultLabel} ${batter.name}`,'home-run');
         }else if(runs>=2){
@@ -1316,7 +1319,7 @@ renderAll();
     const brim=addMesh(new THREE.BoxGeometry(.42,.055,.23),cap,0,1.99,.22);
     addMesh(new THREE.BoxGeometry(.10,.36,.035),material('#ffffff'),0,1.13,.35);
     group.position.set(position[0],position[1],position[2]);
-    group.scale.setScalar(empty?.86:1);
+    group.scale.setScalar(empty?.86:1.25);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
     if(!cpu)setModelLabel(group,empty?'未配置':`${slotNumber}番 ${player.name}`);
