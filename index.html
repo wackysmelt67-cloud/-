@@ -1,357 +1,1033 @@
-<!-- ヨゼフ栄冠ナイン：試合システム 第1段階 -->
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#10291f">
+<title>ヨゼフ栄冠ナイン</title>
 <style>
-#matchView .match-score{
-  display:grid;grid-template-columns:repeat(3,1fr);
-  gap:8px;margin:14px 0
+:root{
+  --bg:#edf2ef;--surface:#fff;--surface-2:#f5f8f6;--ink:#17251d;--muted:#627167;
+  --green:#176b3a;--green-dark:#104b2a;--line:#dce5df;--gold:#c28a25;--danger:#ad3535;
+  --shadow:0 12px 30px rgba(24,48,34,.08);--radius:18px;
 }
-#matchView .score-cell{
-  background:#f0f5f1;border-radius:12px;padding:12px;
-  text-align:center
-}
-#matchView .score-cell strong{
-  display:block;font-size:1.5rem
-}
-#matchView .match-actions{
-  display:flex;flex-wrap:wrap;gap:8px;margin:12px 0
-}
-#matchView .match-actions button{
-  border:0;border-radius:10px;padding:11px 15px;
-  background:#176b3a;color:white;font-weight:bold
-}
-#matchView .match-actions button.selected{
-  background:#c28a25
-}
-#matchView .match-log{
-  background:#f5f8f6;border-radius:12px;
-  padding:12px;min-height:100px;line-height:1.8
-}
-#matchView .match-bases{
-  display:flex;justify-content:center;gap:20px;
-  padding:18px;font-size:1.4rem
-}
-</style>
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font-family:system-ui,-apple-system,"Noto Sans JP",sans-serif}
+button,input,select{font:inherit}
+button{cursor:pointer}
+button:disabled{opacity:.45;cursor:not-allowed}
+.app{max-width:1180px;margin:0 auto;padding:22px}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:16px;margin-bottom:18px}
+.brand{display:flex;align-items:center;gap:13px}
+.brand-mark{width:48px;height:48px;border-radius:15px;background:linear-gradient(145deg,#27844d,#104b2a);display:grid;place-items:center;color:#fff;font-size:23px;font-weight:900;box-shadow:0 7px 16px #176b3a33}
+h1{font-size:clamp(1.35rem,3vw,2rem);margin:0;letter-spacing:.02em}
+.subtitle{margin:4px 0 0;color:var(--muted);font-size:.9rem}
+.status-pill{display:flex;align-items:center;gap:8px;padding:9px 12px;border-radius:999px;background:#fff;border:1px solid var(--line);font-size:.82rem;color:var(--muted);white-space:nowrap}
+.status-dot{width:8px;height:8px;border-radius:50%;background:#d09b32}.status-dot.ok{background:#289354}.status-dot.bad{background:#c64a4a}
+.nav{display:flex;gap:8px;margin-bottom:16px;flex-wrap:wrap}
+.nav button{border:1px solid var(--line);background:#fff;color:var(--ink);padding:11px 16px;border-radius:12px;font-weight:700}
+.nav button.active{background:var(--green);border-color:var(--green);color:#fff}
+.panel{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);box-shadow:var(--shadow);padding:20px;margin-bottom:16px}
+.panel h2{margin:0 0 6px;font-size:1.15rem}.muted{color:var(--muted)}.small{font-size:.84rem}
+.section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:12px;margin-bottom:14px}
+.section-head p{margin:4px 0 0;color:var(--muted);font-size:.88rem}
+.team-name-row{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin-bottom:16px}
+.field{display:grid;gap:6px;flex:1;min-width:210px}.field label{font-size:.82rem;font-weight:700;color:var(--muted)}
+input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius:10px;background:#fff;color:var(--ink)}
+.cost-box{min-width:190px;padding:11px 14px;background:var(--surface-2);border:1px solid var(--line);border-radius:12px}
+.cost-top{display:flex;justify-content:space-between;gap:10px;font-size:.86rem;font-weight:800}
+.cost-track{height:9px;background:#e2eae4;border-radius:99px;overflow:hidden;margin-top:8px}
+.cost-fill{height:100%;width:0;background:linear-gradient(90deg,#2c9455,#176b3a);border-radius:99px;transition:width .2s}
+.cost-fill.over{background:#c34b42}
+.layout{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(320px,.8fr);gap:16px;align-items:start}
+.player-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.player-card{border:1px solid var(--line);border-radius:14px;padding:13px;background:#fff;min-width:0}
+.player-card:hover{border-color:#a7c6b2}
+.player-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.player-name{font-size:1rem;font-weight:850}.player-role{font-size:.77rem;color:var(--muted);margin-top:2px}
+.cost-tag{background:#edf5ef;color:var(--green-dark);border-radius:999px;padding:4px 9px;font-size:.76rem;font-weight:850;white-space:nowrap}
+.mini-stats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:11px 0}
+.mini-stat{padding:7px 6px;background:var(--surface-2);border-radius:9px;text-align:center}
+.mini-stat b{display:block;font-size:1rem}.mini-stat span{font-size:.69rem;color:var(--muted)}
+.card-actions{display:flex;gap:7px}
+.btn{border:0;border-radius:10px;padding:10px 13px;font-weight:750}
+.btn-primary{background:var(--green);color:#fff}.btn-primary:hover{background:var(--green-dark)}
+.btn-soft{background:#eaf2ec;color:var(--green-dark)}.btn-ghost{background:#f1f4f2;color:#35433a}.btn-danger{background:#fff0ef;color:var(--danger)}
+.card-actions .btn{flex:1;padding:9px 8px;font-size:.82rem}
+.roster-panel{position:sticky;top:12px}
+.roster-list{display:grid;gap:9px;margin-top:12px}
+.roster-row{display:grid;grid-template-columns:30px minmax(0,1fr) 78px auto;gap:8px;align-items:center;border:1px solid var(--line);padding:9px;border-radius:12px;background:#fff}
+.roster-row.dragging{opacity:.45;border-style:dashed}.roster-row.over{border-color:var(--green);background:#f1f8f3}
+.order-no{width:28px;height:28px;border-radius:9px;background:#edf4ef;display:grid;place-items:center;font-weight:850;color:var(--green-dark);font-size:.83rem}
+.roster-player{min-width:0}.roster-player b{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.roster-player small{color:var(--muted)}
+.position-select{padding:8px 5px;font-size:.8rem}
+.row-actions{display:flex;gap:2px}.icon-btn{width:29px;height:30px;border:0;border-radius:8px;background:#f0f4f1;color:#294534;font-weight:900;padding:0}
+.empty-slot{border:1px dashed #cbd7cf;background:#fafcfb;border-radius:12px;padding:13px;color:#86938a;text-align:center;font-size:.87rem}
+.roster-footer{border-top:1px solid var(--line);margin-top:14px;padding-top:14px;display:grid;gap:9px}
+.roster-summary{display:flex;justify-content:space-between;gap:10px;font-size:.88rem}.roster-summary strong{font-size:1.03rem}
+.note{font-size:.78rem;color:var(--muted);line-height:1.55;margin:10px 0 0}
+.full{width:100%}
+.notice{padding:11px 13px;border-radius:11px;background:#eff7f1;color:#27583a;font-size:.86rem;margin:12px 0}
+.notice.warn{background:#fff5e6;color:#815515}.notice.error{background:#fff0ef;color:#973a34}
+.hidden{display:none!important}
+.player-detail{margin-top:12px;padding:13px;background:#f7faf8;border:1px solid var(--line);border-radius:12px}
+.detail-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:9px}
+.detail-group{background:#fff;border:1px solid var(--line);border-radius:10px;padding:10px}.detail-group h4{margin:0 0 7px;font-size:.82rem;color:var(--green-dark)}
+.stat-line{display:flex;justify-content:space-between;gap:8px;font-size:.8rem;padding:3px 0}.stat-line span{color:var(--muted)}
+.table-wrap{overflow-x:auto}table{border-collapse:collapse;width:100%;min-width:600px}th,td{text-align:left;padding:11px 10px;border-bottom:1px solid var(--line);font-size:.88rem}th{color:var(--muted);font-size:.78rem;background:#f7faf8}td strong{font-weight:800}
+.role-tag{display:inline-block;padding:3px 7px;border-radius:999px;background:#f1f4f2;color:#4d5b52;font-size:.73rem;margin:2px 3px 2px 0}
+.footer{color:#7a887f;font-size:.76rem;text-align:center;padding:10px 0 20px}
 
+.stadium-panel{overflow:hidden}
+.stadium-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.stadium-stage{position:relative;width:100%;height:620px;min-height:440px;border-radius:16px;overflow:hidden;background:linear-gradient(#8fc8df 0%,#cbe1e2 48%,#244c36 100%);border:1px solid #cad9cf;touch-action:none}
+#stadiumCanvas{display:block;width:100%;height:100%;outline:none}
+.stadium-overlay{position:absolute;left:12px;top:12px;padding:9px 12px;background:rgba(12,35,24,.78);color:white;border:1px solid rgba(255,255,255,.18);border-radius:11px;font-size:.82rem;pointer-events:none;backdrop-filter:blur(5px)}
+.stadium-controls{position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
+.stadium-controls button{border:1px solid rgba(255,255,255,.25);background:rgba(12,35,24,.82);color:#fff;border-radius:9px;padding:8px 10px;font-size:.78rem;font-weight:750}
+.stadium-help{position:absolute;left:50%;bottom:12px;transform:translateX(-50%);background:rgba(12,35,24,.72);color:#fff;padding:7px 12px;border-radius:99px;font-size:.76rem;white-space:nowrap;pointer-events:none}
+.stadium-legend{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.legend-chip{font-size:.78rem;color:#405348;background:#f1f6f2;border:1px solid var(--line);padding:6px 9px;border-radius:999px}
+.stadium-error{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:28px;color:#fff;background:linear-gradient(145deg,#183d2b,#294e38)}
+.stadium-error strong{display:block;font-size:1.12rem;margin-bottom:8px}
+@media(max-width:650px){.stadium-stage{height:68vh;min-height:430px}.stadium-overlay{font-size:.73rem}.stadium-controls{max-width:65%}.stadium-controls button{padding:7px 8px;font-size:.72rem}.stadium-help{font-size:.68rem;max-width:92%;white-space:normal;text-align:center}}
+
+@media(max-width:850px){.layout{grid-template-columns:1fr}.roster-panel{position:static}.player-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:540px){.app{padding:13px}.topbar{align-items:flex-start;flex-direction:column}.status-pill{align-self:flex-start}.panel{padding:14px}.player-grid{grid-template-columns:1fr}.roster-row{grid-template-columns:28px minmax(0,1fr) 75px auto;gap:5px;padding:7px}.row-actions{flex-direction:column}.icon-btn{height:24px}.detail-grid{grid-template-columns:1fr}.nav button{flex:1;padding:10px 8px;font-size:.85rem}}
+
+/* 試合画面 */
+#matchView .match-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin:14px 0}
+#matchView .match-cell{background:#f0f5f1;border-radius:12px;padding:12px;text-align:center}
+#matchView .match-cell b{display:block;font-size:1.45rem;margin-top:4px}
+#matchView .match-flex{display:flex;gap:9px;flex-wrap:wrap;align-items:end}
+#matchView .match-flex .field{min-width:145px}
+#matchView .match-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#matchView .match-actions button{border:0;border-radius:10px;padding:10px 14px;background:var(--green);color:white;font-weight:750}
+#matchView .match-actions button.selected{background:var(--gold)}
+#matchView .match-actions button:disabled{opacity:.4}
+#matchView .match-bases{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:12px auto;text-align:center}
+#matchView .base-cell{padding:12px 5px;background:#f5f8f6;border:1px solid var(--line);border-radius:10px;font-weight:750}
+#matchView .match-log{background:#f5f8f6;border-radius:12px;padding:12px;min-height:115px;line-height:1.7;max-height:260px;overflow:auto}
+#matchView .match-status{padding:11px 13px;border-radius:11px;background:#eff7f1;margin:10px 0;font-weight:700}
+#matchView .match-status.warn{background:#fff5e6;color:#815515}
+#matchView .match-table{overflow-x:auto}#matchView table{min-width:460px}
+
+</style>
+</head>
+<body>
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <div class="brand-mark">⚾</div>
+      <div>
+        <h1>ヨゼフ栄冠ナイン</h1>
+        <p class="subtitle">友達と遊ぶ、オリジナル野球ゲーム</p>
+      </div>
+    </div>
+    <div class="status-pill"><span id="firebaseDot" class="status-dot"></span><span id="firebaseStatus">Firebaseに接続しています…</span></div>
+  </header>
+
+  <nav class="nav" aria-label="メインメニュー">
+    <button class="active" data-view="teamView">チーム編成</button>
+    <button data-view="stadiumView">3D球場</button>
+    <button data-view="playersView">選手名鑑</button>
+    <button data-view="guideView">ルール・仕様</button>
+    <button data-view="matchView">試合</button>
+  </nav>
+
+  <section id="teamView">
+    <div class="panel">
+      <div class="section-head">
+        <div><h2>チーム編成</h2><p>8人の選手から6枠を選びます。同じ選手を複数回選択できます。</p></div>
+      </div>
+      <div class="team-name-row">
+        <div class="field"><label for="teamName">チーム名</label><input id="teamName" maxlength="20" value="マイチーム" placeholder="チーム名を入力"></div>
+        <div class="cost-box" aria-live="polite">
+          <div class="cost-top"><span>チームコスト</span><strong><span id="costValue">0</span> / 60</strong></div>
+          <div class="cost-track"><div id="costFill" class="cost-fill"></div></div>
+        </div>
+      </div>
+      <div id="teamNotice" class="notice">選手カードの「編成に追加」を押して、6枠を埋めてください。</div>
+    </div>
+
+    <div class="layout">
+      <div class="panel">
+        <div class="section-head">
+          <div><h2>選手一覧</h2><p>カードで能力の概要を確認して編成できます。</p></div>
+          <span class="role-tag">全8選手</span>
+        </div>
+        <div id="playerGrid" class="player-grid"></div>
+      </div>
+
+      <aside class="panel roster-panel">
+        <div class="section-head">
+          <div><h2>出場選手 6枠</h2><p>打順は上下ボタンまたはドラッグで変更できます。</p></div>
+          <span class="role-tag" id="slotCount">0 / 6</span>
+        </div>
+        <div id="rosterList" class="roster-list"></div>
+        <div class="roster-footer">
+          <div class="roster-summary"><span>選手数</span><strong id="rosterCount">0 / 6人</strong></div>
+          <div class="roster-summary"><span>残りコスト</span><strong id="remainingCost">60</strong></div>
+          <button id="saveTeam" class="btn btn-primary full">チーム編成を保存</button>
+          <button id="clearTeam" class="btn btn-ghost full">編成をクリア</button>
+          <p class="note">守備位置は P・二塁・遊撃・左翼・中堅・右翼の6つです。捕手・一塁・三塁はコンピューターが担当します。選手を並べ替えると打順も変わります。</p>
+        </div>
+      </aside>
+    </div>
+  </section>
+
+
+  <section id="stadiumView" class="hidden">
+    <div class="panel stadium-panel">
+      <div class="section-head">
+        <div><h2>3D球場・守備配置</h2><p>現在の6人編成を球場に配置します。守備位置は「チーム編成」で変更できます。</p></div>
+        <span class="role-tag">プレビュー版</span>
+      </div>
+      <div class="stadium-toolbar">
+        <button id="refreshStadium" class="btn btn-primary">編成を反映</button>
+        <button id="toggleStadiumNames" class="btn btn-soft">選手名を非表示</button>
+        <button id="resetStadiumCamera" class="btn btn-ghost">視点を戻す</button>
+        <button id="topStadiumCamera" class="btn btn-ghost">上空から見る</button>
+      </div>
+      <div id="stadiumStage" class="stadium-stage">
+        <canvas id="stadiumCanvas" aria-label="3D野球場のプレビュー"></canvas>
+        <div id="stadiumOverlay" class="stadium-overlay">チーム：マイチーム<br>編成：0 / 6人</div>
+        <div class="stadium-controls"><button id="cameraHome">標準視点</button><button id="cameraHigh">高い視点</button></div>
+        <div class="stadium-help">ドラッグ：視点回転　／　スクロール：拡大・縮小</div>
+        <div id="stadiumError" class="stadium-error hidden"><div><strong>3D球場を読み込めませんでした</strong><span id="stadiumErrorText">ネットワークまたはブラウザの設定を確認してください。</span></div></div>
+      </div>
+      <div class="stadium-legend">
+        <span class="legend-chip">緑：選択した6人</span>
+        <span class="legend-chip">白：コンピューター担当（捕手・一塁・三塁）</span>
+        <span class="legend-chip">※屋根や大きな柱のないオープン球場</span>
+      </div>
+      <p class="note">現在は球場と守備位置の確認用です。選手モデルは仮の簡易3Dモデルです。実際の顔・髪型・ユニフォーム番号の再現、走攻守の動作、投球・打撃判定は次の段階で追加します。</p>
+    </div>
+  </section>
+
+  <section id="playersView" class="hidden">
+    <div class="panel">
+      <div class="section-head"><div><h2>選手名鑑</h2><p>能力値は現時点の設定案です。仮の数値は今後の調整で変更できます。</p></div></div>
+            <div class="table-wrap">
+        <table>
+          <thead><tr><th>選手</th><th>コスト</th><th>ミート</th><th>パワー</th><th>選球眼</th><th>走力</th><th>守備</th><th>肩力</th></tr></thead>
+          <tbody id="playerTable"></tbody>
+        </table>
+      </div>
+      <div class="notice warn">太字の確定値と、まだ仮設定の数値が混在しています。確定していない値は、ここでは「仮」と表示しています。</div>
+      <div id="allPlayerDetails"></div>
+    </div>
+  </section>
+
+  <section id="guideView" class="hidden">
+    <div class="panel">
+      <h2>現在の編成ルール</h2>
+      <ul>
+        <li>登録選手は8人、出場枠は6人。</li>
+        <li>同じ選手を複数枠に選択できます。</li>
+        <li>チームコスト上限は60。</li>
+        <li>コスト：吉田60、肥後・岩野・川本20、大谷・尾形・脇坂10、山添0。</li>
+        <li>吉田1人＋山添5人はコスト60。</li>
+        <li>高コスト選手1人＋山添1人＋中コスト選手4人はコスト60。</li>
+        <li>高コスト選手2人＋山添2人＋中コスト選手2人はコスト60。</li>
+        <li>高コスト選手3人＋山添3人はコスト60。</li>
+        <li>大谷・尾形・脇坂の6枠はコスト60。</li>
+      </ul>
+      <h2 style="margin-top:22px">実装状況</h2>
+      <p>第2版では、選手データ表示、6枠の編成、重複選択、コスト計算、打順変更、守備位置設定、同じブラウザへの保存に加え、3D球場と仮選手モデルの守備配置プレビューを実装しています。</p>
+      <p class="muted small">実際の投球・打撃判定、選手の実写に近い顔モデルや個別ユニフォーム、オンラインのルーム一覧・試合同期、通算成績・リプレイ・実況などは、これから順番に実装します。</p>
+    </div>
+  </section>
+
+
+  <section id="matchView" class="hidden">
+    <div class="panel">
+      <div class="section-head"><div><h2>試合モード</h2><p>編成した6人でCPUチームと対戦するローカル試作版です。</p></div><span class="role-tag">対CPU・試作版</span></div>
+      <div class="match-flex">
+        <div class="field"><label for="matchInnings">試合イニング</label><select id="matchInnings"><option value="3">3イニング</option><option value="5">5イニング</option><option value="7">7イニング</option><option value="9" selected>9イニング</option></select></div>
+        <div class="field"><label for="matchPitcher">自チームの投手</label><select id="matchPitcher"></select></div>
+        <button id="matchStart" class="btn btn-primary">試合開始</button>
+        <button id="matchReset" class="btn btn-ghost">リセット</button>
+      </div>
+      <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
+    </div>
+    <div class="panel">
+      <h2 id="matchTitle">試合開始前</h2>
+      <div class="match-grid">
+        <div class="match-cell"><span id="matchUserName">自チーム</span><b id="matchUserScore">0</b></div>
+        <div class="match-cell">回・アウト<b id="matchCount">---</b></div>
+        <div class="match-cell"><span id="matchCpuName">CPU</span><b id="matchCpuScore">0</b></div>
+      </div>
+      <div id="matchBases" class="match-bases"><div class="base-cell">二塁 ◇</div><div class="base-cell">三塁 ◇</div><div class="base-cell">一塁 ◇</div></div>
+      <div class="match-flex">
+        <div class="field"><label for="matchBatMode">打撃指示（自チーム攻撃時）</label><select id="matchBatMode"><option value="normal">通常</option><option value="contact">ミート重視</option><option value="power">強振</option><option value="patient">慎重</option><option value="aggressive">積極</option></select></div>
+        <div class="field"><label for="matchPitchType">球種（自チーム守備時）</label><select id="matchPitchType"><option value="fast">ストレート</option><option value="curve">カーブ</option><option value="slider">スライダー</option><option value="fork">フォーク</option></select></div>
+        <div class="field"><label for="matchPitchCourse">投球コース</label><select id="matchPitchCourse"><option value="center">真ん中</option><option value="high">高め</option><option value="low">低め</option><option value="inside">内角</option><option value="outside">外角</option></select></div>
+      </div>
+      <div class="match-actions"><button id="matchNextPitch" disabled>次の1球</button></div>
+      <p class="note">自チームが攻撃する回は打撃指示、自チームが守備する回は球種とコースを選んで「次の1球」を押します。打順・選手能力は保存済みのチーム編成を参照します。</p>
+    </div>
+    <div class="panel"><h2>試合経過</h2><div id="matchLog" class="match-log">試合開始を押してください。</div></div>
+    <div class="panel hidden" id="matchResult"><h2>試合結果</h2><div id="matchResultText"></div></div>
+  </section>
+
+  <div class="footer">ヨゼフ栄冠ナイン — 開発版 v2 / 3D球場・選手配置</div>
+</div>
+
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
 <script>
-(function(){
 'use strict';
 
-const nav=document.querySelector('.nav');
-if(!nav || document.getElementById('matchView')) return;
-
-const matchButton=document.createElement('button');
-matchButton.textContent='試合';
-matchButton.dataset.view='matchView';
-nav.appendChild(matchButton);
-
-const section=document.createElement('section');
-section.id='matchView';
-section.className='hidden';
-section.innerHTML=`
- <div class="panel">
-  <h2>試合モード</h2>
-  <p class="muted">1台で遊ぶ試合エンジン試作版</p>
-
-  <div class="field">
-   <label>試合イニング</label>
-   <select id="matchInnings">
-    <option value="3">3イニング</option>
-    <option value="5">5イニング</option>
-    <option value="7">7イニング</option>
-    <option value="9" selected>9イニング</option>
-   </select>
-  </div>
-
-  <button class="btn btn-primary full" id="matchStart">
-   試合開始
-  </button>
- </div>
-
- <div class="panel">
-  <h2 id="matchTitle">試合開始前</h2>
-  <div class="match-score">
-   <div class="score-cell">先攻<strong id="homeScore">0</strong></div>
-   <div class="score-cell">回・アウト<strong id="matchCount">---</strong></div>
-   <div class="score-cell">後攻<strong id="awayScore">0</strong></div>
-  </div>
-
-  <div class="match-bases" id="matchBases">
-   ◇ 二塁
-  </div>
-
-  <h3>打撃指示</h3>
-  <div class="match-actions" id="batModes">
-   <button data-mode="normal" class="selected">通常</button>
-   <button data-mode="contact">ミート重視</button>
-   <button data-mode="power">強振</button>
-   <button data-mode="patient">慎重</button>
-   <button data-mode="aggressive">積極</button>
-  </div>
-
-  <h3>投球指示</h3>
-  <div class="field">
-   <label>球種</label>
-   <select id="pitchType">
-    <option value="fast">ストレート</option>
-    <option value="curve">カーブ</option>
-    <option value="slider">スライダー</option>
-    <option value="fork">フォーク</option>
-   </select>
-  </div>
-
-  <div class="field" style="margin-top:10px">
-   <label>投球コース</label>
-   <select id="pitchCourse">
-    <option value="center">真ん中</option>
-    <option value="high">高め</option>
-    <option value="low">低め</option>
-    <option value="inside">内角</option>
-    <option value="outside">外角</option>
-   </select>
-  </div>
-
-  <div class="match-actions">
-   <button id="matchPitch">投球する</button>
-   <button id="matchReset">試合をリセット</button>
-  </div>
-
-  <h3>試合経過</h3>
-  <div class="match-log" id="matchLog">
-   試合開始を押してください。
-  </div>
- </div>
-`;
-
-nav.parentNode.insertBefore(section,nav.nextSibling);
-
-let game=null;
-let battingMode='normal';
-
-function newGame(){
- return {
-  inning:1,
-  half:0,
-  outs:0,
-  balls:0,
-  strikes:0,
-  bases:[false,false,false],
-  scores:[0,0],
-  maxInnings:Number(document.getElementById('matchInnings').value),
-  batter:0,
-  finished:false,
-  log:[]
- };
-}
-
-function log(message){
- game.log.unshift(message);
- game.log=game.log.slice(0,15);
- document.getElementById('matchLog').innerHTML=
-  game.log.map(x=>`<div>${x}</div>`).join('');
-}
-
-function render(){
- document.getElementById('homeScore').textContent=game.scores[0];
- document.getElementById('awayScore').textContent=game.scores[1];
-
- document.getElementById('matchTitle').textContent=
-  game.finished?'試合終了':
-  `${game.inning}回${game.half?'裏':'表'}の攻撃`;
-
- document.getElementById('matchCount').textContent=
-  `${game.outs}アウト`;
-
- document.getElementById('matchBases').textContent=
-  game.bases.map((b,i)=>
-   `${b?'●':'◇'} ${['一塁','二塁','三塁'][i]}`
-  ).join('　');
-
- document.getElementById('matchPitch').disabled=game.finished;
-}
-
-function changeHalf(){
- game.outs=0;
- game.balls=0;
- game.strikes=0;
- game.bases=[false,false,false];
-
- if(game.half===0){
-  game.half=1;
- }else{
-  game.half=0;
-  game.inning++;
- }
-
- if(game.inning>game.maxInnings){
-  game.finished=true;
-  log('試合終了！');
- }
-}
-
-function advanceRunners(hit){
- let runs=0;
-
- for(let i=2;i>=0;i--){
-  if(game.bases[i]){
-   const destination=i+hit;
-   if(destination>=3){
-    runs++;
-   }else{
-    game.bases[destination]=true;
-   }
-   game.bases[i]=false;
+/* =========================================================
+   選手データ
+   能力の調整は、まずこの PLAYER_DATA を変更してください。
+   status: "確定" または "仮" を付けて、未確定値を区別します。
+   ========================================================= */
+const PLAYER_DATA = [
+  {
+    id:'yoshida', name:'吉田', cost:60, role:'総合力最強・エース',
+    description:'圧倒的な打撃力と投手力を持つ主力選手。',
+    stats:{contact:100,power:100,eye:95,clutch:100,speed:80,defense:85,arm:90,pitchSpeed:158,control:97,breaking:98},
+    confirmed:['contact','power','eye','clutch','speed','defense','arm','pitchSpeed','control','breaking'],
+    special:[]
+  },
+  {
+    id:'higo', name:'肥後', cost:20, role:'速球派・強打者',
+    description:'速球を武器にする投手。打撃も高水準。',
+    stats:{contact:80,power:87,eye:75,clutch:65,speed:65,defense:70,arm:73,pitchSpeed:96,control:70,breaking:74},
+    confirmed:['contact','power'], special:[]
+  },
+  {
+    id:'iwano', name:'岩野', cost:20, role:'長距離砲・投手も可能',
+    description:'パワーを武器に長打を狙う。投手もできる。',
+    stats:{contact:72,power:90,eye:65,clutch:65,speed:65,defense:68,arm:76,pitchSpeed:82,control:72,breaking:68},
+    confirmed:['power'], special:[]
+  },
+  {
+    id:'kawamoto', name:'川本', cost:20, role:'バランス型・投手も可能',
+    description:'打撃・守備・投手能力をバランスよく備える。',
+    stats:{contact:85,power:80,eye:76,clutch:70,speed:65,defense:72,arm:68,pitchSpeed:75,control:80,breaking:70},
+    confirmed:['power'], special:[]
+  },
+  {
+    id:'otani', name:'大谷', cost:10, role:'守備・走力型',
+    description:'高い走力と守備範囲が持ち味。二刀流ではなく守備・走塁型。',
+    stats:{contact:70,power:60,eye:65,clutch:60,speed:95,defense:95,arm:85,pitchSpeed:30,control:25,breaking:20},
+    confirmed:['contact'], special:[]
+  },
+  {
+    id:'wakisaka', name:'脇坂', cost:10, role:'ミート・チャンス型',
+    description:'高いミート力で安打を狙う打者。',
+    stats:{contact:90,power:65,eye:90,clutch:90,speed:65,defense:60,arm:55,pitchSpeed:30,control:35,breaking:25},
+    confirmed:['contact','power'], special:[]
+  },
+  {
+    id:'ogata', name:'尾形', cost:10, role:'覚醒・勝負強さ型',
+    description:'通常時はミート72・パワー72。覚醒すると打撃力が大きく上がる。',
+    stats:{contact:72,power:72,eye:65,clutch:70,speed:65,defense:60,arm:60,pitchSpeed:50,control:55,breaking:60},
+    confirmed:['contact','power'],
+    awakening:{contact:85,power:90,eye:75,clutch:85,speed:70,defense:65,arm:65,pitchSpeed:55,control:60,breaking:65},
+    awakeningStatus:'仮', special:['覚醒（発動条件・詳細効果は次段階で設定）']
+  },
+  {
+    id:'yamazoe', name:'山添', cost:0, role:'オールG',
+    description:'全能力G。コスト0の選手。',
+    stats:{contact:5,power:5,eye:5,clutch:5,speed:5,defense:5,arm:5,pitchSpeed:5,control:5,breaking:5},
+    grade:'G', confirmed:['all'], special:[]
   }
- }
+];
 
- if(hit===4){
-  runs++;
- }else{
-  game.bases[hit-1]=true;
- }
+const COST_LIMIT = 60;
+const ROSTER_SIZE = 6;
+const POSITIONS = [
+  {id:'P',label:'投手'},
+  {id:'2B',label:'二塁'},
+  {id:'SS',label:'遊撃'},
+  {id:'LF',label:'左翼'},
+  {id:'CF',label:'中堅'},
+  {id:'RF',label:'右翼'}
+];
+const STORAGE_KEY = 'yoseph_eikannain_team_v1';
+const $ = id => document.getElementById(id);
+let selectedTeam = [];
+window.yosephCurrentTeam = () => selectedTeam.map(slot=>({...slot}));
+window.yosephGetPlayer = id => PLAYER_DATA.find(player=>player.id===id);
+window.yosephCurrentCost = () => selectedTeam.reduce((sum,slot)=>sum+(PLAYER_DATA.find(player=>player.id===slot.playerId)?.cost||0),0);
+let draggedIndex = null;
 
- game.scores[game.half]+=runs;
- return runs;
+function playerById(id){return PLAYER_DATA.find(p=>p.id===id);}
+function statText(value, player){
+  if(player.grade==='G') return 'G';
+  return String(value ?? '—');
 }
-
-function strikeOut(){
- game.outs++;
- game.balls=0;
- game.strikes=0;
- log('三振！');
-
- if(game.outs>=3)changeHalf();
+function isConfirmed(player,key){return player.confirmed?.includes(key) || player.confirmed?.includes('all');}
+function statLabel(value, confirmed){return `${value}${confirmed?'':'（仮）'}`;}
+function showNotice(message,type='ok'){
+  const el=$('teamNotice');
+  el.textContent=message;
+  el.className='notice'+(type==='warn'?' warn':type==='error'?' error':'');
 }
-
-function walk(){
- if(!game.bases[0]){
-  game.bases[0]=true;
- }else if(!game.bases[1]){
-  game.bases[1]=true;
- }else if(!game.bases[2]){
-  game.bases[2]=true;
- }else{
-  game.scores[game.half]++;
- }
- game.balls=0;
- game.strikes=0;
- log('フォアボール！');
+function totalCost(){return selectedTeam.reduce((sum,slot)=>sum+(playerById(slot.playerId)?.cost||0),0);}
+function nextPosition(){
+  const used=new Set(selectedTeam.map(s=>s.position));
+  return POSITIONS.find(p=>!used.has(p.id))?.id || POSITIONS[selectedTeam.length]?.id || 'RF';
 }
-
-function hitBall(power){
- const hit=Math.random();
-
- if(hit<power){
-  const result=Math.random();
-
-  if(result<.48){
-   const runs=advanceRunners(1);
-   log(`ヒット！ ${runs}点`);
-  }else if(result<.76){
-   const runs=advanceRunners(2);
-   log(`二塁打！ ${runs}点`);
-  }else if(result<.91){
-   const runs=advanceRunners(3);
-   log(`三塁打！ ${runs}点`);
+function renderPlayerCards(){
+  $('playerGrid').innerHTML=PLAYER_DATA.map(player=>{
+    const s=player.stats;
+    const stats=player.grade==='G'
+      ? `<div class="mini-stats"><div class="mini-stat"><b>G</b><span>打撃</span></div><div class="mini-stat"><b>G</b><span>走守</span></div><div class="mini-stat"><b>G</b><span>投手</span></div></div>`
+      : `<div class="mini-stats"><div class="mini-stat"><b>${s.contact}</b><span>ミート</span></div><div class="mini-stat"><b>${s.power}</b><span>パワー</span></div><div class="mini-stat"><b>${s.speed}</b><span>走力</span></div></div>`;
+    return `<article class="player-card">
+      <div class="player-head"><div><div class="player-name">${escapeHtml(player.name)}</div><div class="player-role">${escapeHtml(player.role)}</div></div><span class="cost-tag">コスト ${player.cost}</span></div>
+      ${stats}
+      <div class="card-actions"><button class="btn btn-primary" data-add="${player.id}">編成に追加</button><button class="btn btn-soft" data-detail="${player.id}">能力詳細</button></div>
+      <div id="detail-${player.id}" class="player-detail hidden">${renderPlayerDetail(player)}</div>
+    </article>`;
+  }).join('');
+  $('playerGrid').querySelectorAll('[data-add]').forEach(btn=>btn.addEventListener('click',()=>addPlayer(btn.dataset.add)));
+  $('playerGrid').querySelectorAll('[data-detail]').forEach(btn=>btn.addEventListener('click',()=>{
+    const box=$(`detail-${btn.dataset.detail}`);
+    box.classList.toggle('hidden');
+    btn.textContent=box.classList.contains('hidden')?'能力詳細':'閉じる';
+  }));
+}
+function renderPlayerDetail(player){
+  const s=player.stats;
+  const stat=(label,key,suffix='')=>`<div class="stat-line"><span>${label}</span><b>${statText(s[key],player)}${suffix}</b></div>`;
+  const awakening=player.awakening?`<div class="detail-group"><h4>覚醒時（${player.awakeningStatus||'仮'}）</h4>${Object.entries({ミート:'contact',パワー:'power',選球眼:'eye',チャンス:'clutch'}).map(([label,key])=>`<div class="stat-line"><span>${label}</span><b>${player.awakening[key]}</b></div>`).join('')}</div>`:'';
+  return `<div class="small"><strong>${escapeHtml(player.description)}</strong></div>
+    <div class="detail-grid">
+      <div class="detail-group"><h4>打撃</h4>${stat('ミート','contact')}${stat('パワー','power')}${stat('選球眼','eye')}${stat('チャンス','clutch')}</div>
+      <div class="detail-group"><h4>走塁・守備</h4>${stat('走力','speed')}${stat('守備力','defense')}${stat('肩力','arm')}</div>
+      <div class="detail-group"><h4>投手</h4>${stat('球速','pitchSpeed',' km/h')}${stat('制球','control')}${stat('変化量','breaking')}</div>
+      ${awakening}
+    </div>
+    <p class="note">数値の確定状態は選手名鑑で確認できます。特殊能力の詳しい発動条件・効果は次の実装段階で登録します。</p>`;
+}
+function renderRoster(){
+  const list=$('rosterList');
+  $('slotCount').textContent=`${selectedTeam.length} / 6`;
+  $('rosterCount').textContent=`${selectedTeam.length} / 6人`;
+  $('costValue').textContent=totalCost();
+  $('remainingCost').textContent=COST_LIMIT-totalCost();
+  $('costFill').style.width=Math.min(100,totalCost()/COST_LIMIT*100)+'%';
+  $('costFill').classList.toggle('over',totalCost()>COST_LIMIT);
+  if(selectedTeam.length===0){
+    list.innerHTML=Array.from({length:ROSTER_SIZE},(_,i)=>`<div class="empty-slot">${i+1}番枠：選手未選択</div>`).join('');
   }else{
-   const runs=game.bases.filter(Boolean).length+1;
-   game.scores[game.half]+=runs;
-   game.bases=[false,false,false];
-   log(`ホームラン！ ${runs}点`);
+        list.innerHTML=selectedTeam.map((slot,index)=>{
+      const p=playerById(slot.playerId);
+      const options=POSITIONS.map(pos=>`<option value="${pos.id}" ${slot.position===pos.id?'selected':''}>${pos.label}</option>`).join('');
+      return `<div class="roster-row" draggable="true" data-index="${index}">
+        <div class="order-no">${index+1}</div>
+        <div class="roster-player"><b>${escapeHtml(p.name)}</b><small>コスト ${p.cost} ・ ${escapeHtml(p.role)}</small></div>
+        <select class="position-select" data-position="${index}" aria-label="${index+1}番枠の守備位置">${options}</select>
+        <div class="row-actions"><button class="icon-btn" data-up="${index}" aria-label="上へ" ${index===0?'disabled':''}>↑</button><button class="icon-btn" data-down="${index}" aria-label="下へ" ${index===selectedTeam.length-1?'disabled':''}>↓</button><button class="icon-btn" data-remove="${index}" aria-label="削除">×</button></div>
+      </div>`;
+    }).join('')+Array.from({length:ROSTER_SIZE-selectedTeam.length},(_,i)=>`<div class="empty-slot">${selectedTeam.length+i+1}番枠：選手未選択</div>`).join('');
   }
- }else{
-  game.outs++;
-  log('打ち取った！');
-  if(game.outs>=3)changeHalf();
- }
-
- game.balls=0;
- game.strikes=0;
+  list.querySelectorAll('[data-remove]').forEach(btn=>btn.addEventListener('click',()=>removePlayer(Number(btn.dataset.remove))));
+  list.querySelectorAll('[data-up]').forEach(btn=>btn.addEventListener('click',()=>movePlayer(Number(btn.dataset.up),-1)));
+  list.querySelectorAll('[data-down]').forEach(btn=>btn.addEventListener('click',()=>movePlayer(Number(btn.dataset.down),1)));
+  list.querySelectorAll('[data-position]').forEach(sel=>sel.addEventListener('change',()=>changePosition(Number(sel.dataset.position),sel.value)));
+  list.querySelectorAll('.roster-row').forEach(row=>{
+    row.addEventListener('dragstart',e=>{draggedIndex=Number(row.dataset.index);row.classList.add('dragging');e.dataTransfer.effectAllowed='move';});
+    row.addEventListener('dragend',()=>{draggedIndex=null;row.classList.remove('dragging');list.querySelectorAll('.roster-row').forEach(r=>r.classList.remove('over'));});
+    row.addEventListener('dragover',e=>{e.preventDefault();row.classList.add('over');});
+    row.addEventListener('dragleave',()=>row.classList.remove('over'));
+    row.addEventListener('drop',e=>{e.preventDefault();row.classList.remove('over');const to=Number(row.dataset.index);if(draggedIndex!==null&&draggedIndex!==to)reorderPlayer(draggedIndex,to);});
+  });
+  window.refreshStadium?.();
 }
-
-function pitch(){
- if(!game || game.finished)return;
-
- const type=document.getElementById('pitchType').value;
- const course=document.getElementById('pitchCourse').value;
-
- const pitchBonus={
-  fast:.03,
-  curve:.01,
-  slider:.02,
-  fork:.04
- }[type];
-
- const courseBonus={
-  center:-.08,
-  high:.02,
-  low:.04,
-  inside:.02,
-  outside:.03
- }[course];
-
- const zone=Math.random()<.68;
- const swing=Math.random();
-
- if(!zone && swing<.25){
-  game.balls++;
-  log('ボール！');
- }else if(zone && swing<.10){
-  game.strikes++;
-  log('見逃しストライク！');
- }else if(swing<.72){
-  let power=.52+pitchBonus+courseBonus;
-
-  if(battingMode==='contact')power+=.12;
-  if(battingMode==='power')power-=.08;
-  if(battingMode==='patient')power-=.04;
-  if(battingMode==='aggressive')power+=.03;
-
-  hitBall(Math.max(.1,Math.min(.9,power)));
- }else{
-  game.strikes++;
-  log('空振り！');
- }
-
- if(game.strikes>=3)strikeOut();
- else if(game.balls>=4)walk();
-
- render();
+function renderAll(){renderPlayerCards();renderRoster();renderPlayerTable();}
+function addPlayer(id){
+  const p=playerById(id);
+  if(!p)return;
+  if(selectedTeam.length>=ROSTER_SIZE){showNotice('6枠すべて埋まっています。先に選手を外してください。','warn');return;}
+  if(totalCost()+p.cost>COST_LIMIT){showNotice(`${p.name}を追加するとコスト上限60を超えます。`,'error');return;}
+  selectedTeam.push({playerId:id,position:nextPosition()});
+  renderRoster();
+  showNotice(`${p.name}を編成に追加しました。同じ選手を複数回選ぶこともできます。`);
 }
+function removePlayer(index){
+  if(index<0||index>=selectedTeam.length)return;
+  const removed=selectedTeam.splice(index,1)[0];
+  renderRoster();
+  showNotice(`${playerById(removed.playerId).name}を編成から外しました。`);
+}
+function movePlayer(index,delta){
+  const to=index+delta;if(to<0||to>=selectedTeam.length)return;
+  reorderPlayer(index,to);
+}
+function reorderPlayer(from,to){
+  const [item]=selectedTeam.splice(from,1);selectedTeam.splice(to,0,item);renderRoster();
+  showNotice('打順を変更しました。守備位置は選手と一緒に移動します。');
+}
+function changePosition(index,newPosition){
+  const other=selectedTeam.findIndex((slot,i)=>i!==index&&slot.position===newPosition);
+  const oldPosition=selectedTeam[index].position;
+  selectedTeam[index].position=newPosition;
+  if(other>=0)selectedTeam[other].position=oldPosition;
+  renderRoster();
+  showNotice('守備位置を変更しました。重複しないよう、入れ替えています。');
+}
+function renderPlayerTable(){
+  $('playerTable').innerHTML=PLAYER_DATA.map(p=>{
+    const s=p.stats;
+    const value=(key)=>p.grade==='G'?'G':`${s[key]}${isConfirmed(p,key)?'':'*'}`;
+    return `<tr><td><strong>${escapeHtml(p.name)}</strong><br><span class="muted small">${escapeHtml(p.role)}</span></td><td>${p.cost}</td><td>${value('contact')}</td><td>${value('power')}</td><td>${value('eye')}</td><td>${value('speed')}</td><td>${value('defense')}</td><td>${value('arm')}</td></tr>`;
+  }).join('');
+  $('allPlayerDetails').innerHTML=PLAYER_DATA.map(p=>`<div class="player-detail"><strong>${escapeHtml(p.name)}</strong> <span class="role-tag">コスト ${p.cost}</span><p class="muted small">${escapeHtml(p.description)}</p><div class="small">投手能力：球速 ${p.grade==='G'?'G':p.stats.pitchSpeed+' km/h'} / 制球 ${p.grade==='G'?'G':p.stats.control} / 変化量 ${p.grade==='G'?'G':p.stats.breaking}${p.awakening?`<br>覚醒時（仮）：ミート ${p.awakening.contact}・パワー ${p.awakening.power}`:''}</div></div>`).join('');
+}
+function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
+function saveTeam(){
+  if(selectedTeam.length!==ROSTER_SIZE){showNotice('保存するには6枠すべて選択してください。','warn');return;}
+  if(totalCost()>COST_LIMIT){showNotice('コスト上限60を超えています。','error');return;}
+  const data={version:1,teamName:$('teamName').value.trim()||'マイチーム',roster:selectedTeam,savedAt:Date.now()};
+  try{localStorage.setItem(STORAGE_KEY,JSON.stringify(data));showNotice(`「${data.teamName}」をこの端末に保存しました。`);}
+  catch(e){showNotice('保存できませんでした。ブラウザの保存設定を確認してください。','error');}
+}
+function loadTeam(){
+  try{
+    const raw=localStorage.getItem(STORAGE_KEY);if(!raw)return;
+    const data=JSON.parse(raw);
+    if(data.version!==1||!Array.isArray(data.roster))return;
+    const restored=data.roster.slice(0,ROSTER_SIZE).filter(slot=>playerById(slot.playerId)).map((slot,i)=>({playerId:slot.playerId,position:POSITIONS.some(p=>p.id===slot.position)?slot.position:POSITIONS[i].id}));
+    const cost=restored.reduce((sum,slot)=>sum+playerById(slot.playerId).cost,0);
+    if(restored.length===ROSTER_SIZE&&cost<=COST_LIMIT){selectedTeam=restored;$('teamName').value=data.teamName||'マイチーム';showNotice('前回保存したチーム編成を読み込みました。');}
+  }catch(e){console.warn('保存データの読み込みに失敗しました',e);}
+}
+function clearTeam(){
+  if(!confirm('現在の6枠の編成をクリアしますか？保存済みの編成データは消えません。'))return;
+  selectedTeam=[];renderRoster();showNotice('編成をクリアしました。');
+}
+function switchView(id){
+  ['teamView','stadiumView','playersView','guideView','matchView'].forEach(viewId=>$(viewId).classList.toggle('hidden',viewId!==id));
+  document.querySelectorAll('.nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.view===id));
+  if(id==='stadiumView')window.showStadium?.();
+}
+document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>switchView(btn.dataset.view)));
+$('saveTeam').addEventListener('click',saveTeam);
+$('clearTeam').addEventListener('click',clearTeam);
 
-document.getElementById('matchStart').onclick=()=>{
- game=newGame();
- log('プレイボール！');
- render();
+/* Firebase匿名認証は、次段階のオンライン機能に向けて維持します。
+   今回のチーム編成保存先は同じブラウザ内の localStorage です。 */
+const firebaseConfig={
+  apiKey:"AIzaSyBttBgEwTF2XTAQKjAB3SS8CnM2ZYJM5c",
+  authDomain:"stj-baseball.firebaseapp.com",
+  databaseURL:"https://stj-baseball-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"stj-baseball",
+  storageBucket:"stj-baseball.firebasestorage.app",
+  messagingSenderId:"556607522595",
+  appId:"1:556607522595:web:7528307fa7143b28c02e96",
+  measurementId:"G-L1QZHV7RZE"
 };
+function setFirebaseStatus(message,state){
+  $('firebaseStatus').textContent=message;
+  $('firebaseDot').className='status-dot'+(state==='ok'?' ok':state==='bad'?' bad':'');
+}
+try{
+  if(!window.firebase)throw new Error('Firebase SDKを読み込めませんでした。ネット接続を確認してください。');
+  firebase.initializeApp(firebaseConfig);
+  firebase.auth().signInAnonymously()
+    .then(()=>setFirebaseStatus('Firebase接続成功・匿名ログイン済み','ok'))
+    .catch(error=>setFirebaseStatus('Firebaseログインエラー：'+error.message,'bad'));
+}catch(error){setFirebaseStatus('Firebase初期化エラー：'+error.message,'bad');}
 
-document.getElementById('matchPitch').onclick=pitch;
+loadTeam();
+renderAll();
+</script>
 
-document.getElementById('matchReset').onclick=()=>{
- game=newGame();
- log('試合をリセットしました。');
- render();
-};
 
-document.querySelectorAll('#batModes button').forEach(button=>{
- button.onclick=()=>{
-  battingMode=button.dataset.mode;
-  document.querySelectorAll('#batModes button')
-   .forEach(b=>b.classList.toggle('selected',b===button));
- };
-});
-
-document.querySelectorAll('.nav button').forEach(button=>{
- button.addEventListener('click',()=>{
-  if(button.dataset.view==='matchView'){
-   document.querySelectorAll('.nav button')
-    .forEach(b=>b.classList.toggle('active',b===button));
-   document.querySelectorAll('body > .app > section')
-    .forEach(s=>s.classList.add('hidden'));
-   document.getElementById('matchView').classList.remove('hidden');
+<script>
+/* =========================================================
+   試合エンジン v1：既存の選手データ・保存済み編成を利用
+   ローカル対CPU版。オンライン同期・通算ランキングは未実装。
+   ========================================================= */
+(function(){
+  const byId=id=>document.getElementById(id);
+  const $match=byId;
+  let mg=null;
+  const names={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク'};
+  const modes={normal:{label:'通常',contact:0,power:0,patience:0},contact:{label:'ミート重視',contact:15,power:-7,patience:0},power:{label:'強振',contact:-13,power:18,patience:-3},patient:{label:'慎重',contact:-3,power:-4,patience:15},aggressive:{label:'積極',contact:4,power:3,patience:-10}};
+  function roster(){return window.yosephCurrentTeam?.()||[];}
+  function player(id){return window.yosephGetPlayer?.(id)||{id:'cpu',name:'CPU',stats:{contact:55,power:55,eye:55,clutch:50,speed:50,defense:50,arm:50,pitchSpeed:120,control:55,breaking:50}};}
+  function teamName(){return byId('teamName')?.value?.trim()||'マイチーム';}
+  function stat(p,k,def=50){return Number(p?.stats?.[k]??def);}
+  function clamp(n,a,b){return Math.max(a,Math.min(b,n));}
+  function cpuRoster(){
+    // 予算60のCPUチーム：中コスト3人＋山添3人のバランス型。
+    return [
+      {playerId:'higo',position:'P'},
+      {playerId:'iwano',position:'2B'},
+      {playerId:'kawamoto',position:'SS'},
+      {playerId:'yamazoe',position:'LF'},
+      {playerId:'yamazoe',position:'CF'},
+      {playerId:'yamazoe',position:'RF'}
+    ];
   }
- });
-});
-
-document.getElementById('matchStart').click();
-
+  function refreshPitcherOptions(){
+    const sel=byId('matchPitcher');if(!sel)return;
+    const team=roster();const old=sel.value;
+    sel.innerHTML=team.map((s,i)=>`<option value="${i}">${i+1}番 ${escapeHtml(player(s.playerId).name)}${s.position==='P'?'（登録投手）':''}</option>`).join('');
+    const pIndex=team.findIndex(s=>s.position==='P');sel.value=old!==''&&Number(old)<team.length?old:String(Math.max(0,pIndex));
+  }
+  function initGame(){
+    const team=roster();
+    if(team.length!==6){byId('matchStatus').textContent='先に「チーム編成」で6人を選び、保存してください。';byId('matchStatus').className='match-status warn';return;}
+    const cpu=cpuRoster();
+    mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],teams:[team,cpu],pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false};
+    mg.teams.forEach((t,side)=>t.forEach((s,i)=>{mg.stats[side][i]={ab:0,h:0,hr:0,rbi:0,outs:0,pitches:0};}));
+    byId('matchUserName').textContent=teamName();byId('matchCpuName').textContent='CPUチーム';
+    byId('matchResult').classList.add('hidden');
+    addLog('プレイボール！');
+    byId('matchStatus').textContent='試合中：攻撃・守備の指示を選んで「次の1球」を押してください。';byId('matchStatus').className='match-status';
+    render();
+  }
+  function addLog(msg){if(!mg)return;mg.logs.unshift(msg);mg.logs=mg.logs.slice(0,35);byId('matchLog').innerHTML=mg.logs.map(x=>`<div>${escapeHtml(x)}</div>`).join('');}
+  function currentBatter(side=mg.half){const idx=mg.batIndex[side]%6;return {idx,p:player(mg.teams[side][idx].playerId)};}
+  function currentPitcher(){if(mg.half===0){const cpu=mg.teams[1];const idx=cpu.findIndex(s=>s.position==='P');return player(cpu[idx>=0?idx:0].playerId);}return player(mg.teams[0][mg.pitcherIndex].playerId);}
+  function render(){
+    if(!mg)return;
+    byId('matchUserScore').textContent=mg.scores[0];byId('matchCpuScore').textContent=mg.scores[1];
+    byId('matchTitle').textContent=mg.finished?'試合終了':`${mg.inning}回${mg.half?'裏':'表'}：${mg.half?'CPU攻撃・自チーム守備':'自チーム攻撃・CPU守備'}`;
+    byId('matchCount').textContent=`${mg.outs}アウト / ${mg.balls}ボール ${mg.strikes}ストライク`;
+    byId('matchBases').innerHTML=[1,2,0].map(i=>`<div class="base-cell">${['一塁','二塁','三塁'][i]} ${mg.bases[i]?'●':'◇'}</div>`).join('');
+    byId('matchNextPitch').disabled=mg.finished;
+    if(mg.finished)showResult();
+  }
+  function scoreRun(side,batterIdx){mg.scores[side]++;if(batterIdx!=null&&mg.stats[side][batterIdx])mg.stats[side][batterIdx].rbi++;}
+  function advanceHit(bases,side,batterIdx){
+    let runs=0;const next=[null,null,null];
+    for(let i=2;i>=0;i--){const runner=mg.bases[i];if(!runner)continue;const dest=i+bases;if(dest>=3){runs++;}else next[dest]=runner;}
+    if(bases===4)runs+=1;else next[bases-1]=batterIdx;
+    mg.bases=next;for(let i=0;i<runs;i++)scoreRun(side,batterIdx);return runs;
+  }
+  function walkBatter(side,batterIdx){
+    if(mg.bases[0]){if(mg.bases[1]){if(mg.bases[2])scoreRun(side,batterIdx);mg.bases[2]=mg.bases[1];}mg.bases[1]=mg.bases[0];}
+    mg.bases[0]=batterIdx;mg.balls=0;mg.strikes=0;addLog('フォアボール！');
+  }
+  function nextBatter(side){mg.batIndex[side]=(mg.batIndex[side]+1)%6;}
+  function finishAtBat(){mg.balls=0;mg.strikes=0;}
+  function endHalf(){
+    mg.outs=0;mg.balls=0;mg.strikes=0;mg.bases=[null,null,null];
+    if(mg.half===0){
+      if(mg.inning>=mg.max&&mg.scores[0]>mg.scores[1]){mg.finished=true;addLog('最終回表終了時点で自チームがリード！試合終了です。');return;}
+      mg.half=1;addLog(`${mg.inning}回裏、CPUの攻撃です。`);
+    }else{
+      if(mg.inning>=mg.max&&mg.scores[0]!==mg.scores[1]){mg.finished=true;addLog('試合終了！');return;}
+      if(mg.inning>=mg.max&&mg.scores[0]===mg.scores[1]){mg.inning++;mg.extra=true;mg.bases=[5,4,null];addLog(`${mg.inning}回表、タイブレーク開始（無死一・二塁）。`);}
+      else{mg.inning++;addLog(`${mg.inning}回表、自チームの攻撃です。`);}
+      mg.half=0;
+    }
+    if(mg.half===1&&mg.inning>mg.max&&mg.scores[1]>mg.scores[0]){mg.finished=true;}
+  }
+  function makeOut(side,batterIdx,reason){mg.outs++;mg.stats[side][batterIdx].outs++;addLog(reason);nextBatter(side);finishAtBat();if(mg.outs>=3)endHalf();}
+  function pitch(){
+    if(!mg||mg.finished)return;
+    const side=mg.half,{idx:batterIdx,p:batter}=currentBatter(side),pitcher=currentPitcher();
+    const mode=modes[byId('matchBatMode').value]||modes.normal;
+    const pitchType=byId('matchPitchType').value,course=byId('matchPitchCourse').value;
+    const pitchSide=1-side;
+    mg.stats[pitchSide][Math.max(0,mg.half===0?(mg.teams[1].findIndex(s=>s.position==='P')<0?0:mg.teams[1].findIndex(s=>s.position==='P')):mg.pitcherIndex)].pitches++;
+    const control=stat(pitcher,'control'),breaking=stat(pitcher,'breaking');
+    const zoneChance=clamp(.56+control*.003, .58,.88);const inZone=Math.random()<zoneChance;
+    const swingChance=clamp(.52+stat(batter,'eye')*.002+mode.patience*.004,.28,.82);
+    const swings=Math.random()<swingChance;
+    if(!inZone&&!swings){mg.balls++;addLog('ボール。');}
+    else if(inZone&&!swings){mg.strikes++;addLog('見逃しストライク。');}
+    else if(!inZone&&swings){mg.strikes++;addLog('ボール球に手を出した！');}
+    else{
+      const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
+      const pitchPenalty={fast:4,curve:breaking*.08,slider:breaking*.09,fork:breaking*.1}[pitchType]||0;
+      const contact=clamp(.31+(stat(batter,'contact')-stat(pitcher,'breaking'))*.0022+mode.contact*.003-coursePenalty*.003-pitchPenalty*.002,.12,.78);
+      const roll=Math.random();
+      if(roll<contact*.68){
+        const power=stat(batter,'power')+mode.power;
+        const hitRoll=Math.random();let bases=1;
+        if(hitRoll<clamp(.10+power*.002, .12,.34))bases=4;
+        else if(hitRoll<.43)bases=2;else if(hitRoll<.51)bases=3;
+        mg.stats[side][batterIdx].ab++;mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;
+        const runs=advanceHit(bases,side,batterIdx);
+        addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
+        nextBatter(side);finishAtBat();
+      }else if(roll<contact*.68+.22){
+        mg.strikes=Math.min(2,mg.strikes+1);addLog('ファウル。');
+      }else{mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
+    }
+    if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：三振！`);}
+    else if(mg.balls>=4){walkBatter(side,batterIdx);nextBatter(side);}
+    if(mg.half===1&&mg.inning>=mg.max&&mg.scores[1]>mg.scores[0]&&mg.outs>=3)mg.finished=true;
+    render();
+  }
+  function showResult(){
+    byId('matchResult').classList.remove('hidden');
+    const winner=mg.scores[0]===mg.scores[1]?'引き分け':mg.scores[0]>mg.scores[1]?teamName():'CPUチーム';
+    const lines=mg.teams[0].map((slot,i)=>{const p=player(slot.playerId),st=mg.stats[0][i];return `<tr><td>${escapeHtml(p.name)}</td><td>${st.ab}</td><td>${st.h}</td><td>${st.hr}</td><td>${st.rbi}</td></tr>`;}).join('');
+    byId('matchResultText').innerHTML=`<p><strong>${escapeHtml(winner)}の${winner==='引き分け'?'': '勝ち！'}</strong>　${mg.scores[0]} - ${mg.scores[1]}</p><h3>自チーム打撃成績</h3><div class="match-table"><table><thead><tr><th>選手</th><th>打数</th><th>安打</th><th>本塁打</th><th>打点</th></tr></thead><tbody>${lines}</tbody></table></div><p class="note">この段階では試合履歴・MVP・オンライン対戦・全体ランキングはまだ接続していません。</p>`;
+    byId('matchStatus').textContent='試合終了。新しい試合を始める場合は「試合開始」を押してください。';
+  }
+  byId('matchStart').addEventListener('click',initGame);
+  byId('matchReset').addEventListener('click',()=>{mg=null;byId('matchResult').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
+  byId('matchNextPitch').addEventListener('click',pitch);
+  document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>{if(btn.dataset.view==='matchView')refreshPitcherOptions();}));
+  refreshPitcherOptions();
 })();
 </script>
+<script type="module">
+(async function(){
+  const stage=document.getElementById('stadiumStage');
+  const canvas=document.getElementById('stadiumCanvas');
+  const errorBox=document.getElementById('stadiumError');
+  const errorText=document.getElementById('stadiumErrorText');
+  if(!stage||!canvas)return;
+
+  let THREE;
+  try{
+    THREE=await import('https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js');
+  }catch(error){
+    errorBox.classList.remove('hidden');
+    errorText.textContent='Three.jsを読み込めませんでした。インターネット接続を確認してページを再読み込みしてください。';
+    console.error(error);
+    return;
+  }
+
+  let scene,camera,renderer,playerGroup,stadiumReady=false,labelsVisible=true,animationId=0;
+  let target=new THREE.Vector3(0,0,-7),distance=112,theta=.60,phi=.98;
+  let pointerDown=false,lastX=0,lastY=0,activePointer=null;
+  const playerPosition={
+    P:[0,0,24], '2B':[6,0,11], SS:[-6,0,11], LF:[-30,0,-12], CF:[0,0,-32], RF:[30,0,-12]
+  };
+  const $id=id=>document.getElementById(id);
+
+  function material(color,roughness=.82){return new THREE.MeshStandardMaterial({color,roughness});}
+  function addLine(points,color='#ffffff',opacity=1){
+    const geometry=new THREE.BufferGeometry().setFromPoints(points.map(p=>new THREE.Vector3(...p)));
+    const line=new THREE.Line(geometry,new THREE.LineBasicMaterial({color,transparent:opacity<1,opacity}));scene.add(line);return line;
+  }
+  function addGroundShape(points,color,y=.08){
+    const shape=new THREE.Shape();
+    shape.moveTo(points[0][0],points[0][1]);
+    for(let i=1;i<points.length;i++)shape.lineTo(points[i][0],points[i][1]);
+    shape.closePath();
+    const mesh=new THREE.Mesh(new THREE.ShapeGeometry(shape,32),material(color));
+    mesh.rotation.x=-Math.PI/2;mesh.position.y=y;mesh.receiveShadow=true;scene.add(mesh);return mesh;
+  }
+  function createField(){
+    scene.background=new THREE.Color('#9bc9dc');
+    scene.fog=new THREE.Fog('#a9cbd5',115,210);
+    const hemi=new THREE.HemisphereLight(0xe8f6ff,0x34513b,2.0);scene.add(hemi);
+    const sun=new THREE.DirectionalLight(0xfff1d6,2.1);sun.position.set(-35,75,40);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);scene.add(sun);
+
+    const ground=new THREE.Mesh(new THREE.PlaneGeometry(220,220),material('#315b3b'));
+    ground.rotation.x=-Math.PI/2;ground.position.y=-.25;ground.receiveShadow=true;scene.add(ground);
+
+    // Open-air fair territory: home plate at the near end, outfield beyond second base.
+    const fieldShape=new THREE.Shape();
+    fieldShape.moveTo(0,-38);
+    fieldShape.lineTo(-13,-24);
+    fieldShape.lineTo(-43,8);
+    fieldShape.quadraticCurveTo(-37,47,0,56);
+    fieldShape.quadraticCurveTo(37,47,43,8);
+    fieldShape.lineTo(13,-24);
+    fieldShape.closePath();
+    const grass=new THREE.Mesh(new THREE.ShapeGeometry(fieldShape,48),material('#397d43'));
+    grass.rotation.x=-Math.PI/2;grass.position.y=.02;grass.receiveShadow=true;scene.add(grass);
+
+    // Soft alternating mowing bands in the outfield.
+    for(let i=0;i<7;i++){
+      const stripe=new THREE.Mesh(new THREE.PlaneGeometry(7,78),new THREE.MeshStandardMaterial({color:i%2?'#43874b':'#367640',roughness:1,transparent:true,opacity:.36}));
+      stripe.rotation.x=-Math.PI/2;stripe.position.set(-21+i*7,.035,-8);scene.add(stripe);
+    }
+
+    // Infield dirt area, paths, and mound.
+    addGroundShape([[0,-43],[19,-24],[0,-5],[-19,-24]],'#b88755',.07);
+    const mound=new THREE.Mesh(new THREE.CircleGeometry(4.1,32),material('#c99b67'));
+    mound.rotation.x=-Math.PI/2;mound.position.set(0,.11,24);scene.add(mound);
+    const moundTop=new THREE.Mesh(new THREE.CircleGeometry(2.3,32),material('#d5aa76'));
+    moundTop.rotation.x=-Math.PI/2;moundTop.position.set(0,.13,24);scene.add(moundTop);
+    const rubber=new THREE.Mesh(new THREE.BoxGeometry(1.8,.13,.25),material('#f6f5e9'));
+    rubber.position.set(0,.26,24);scene.add(rubber);
+
+    const home=[0,.17,36],first=[12,.17,24],second=[0,.17,12],third=[-12,.17,24];
+    addLine([home,third,[-45,.16,-10]],'#fff9e8',.94);
+    addLine([home,first,[45,.16,-10]],'#fff9e8',.94);
+    function base(x,z,rotation=0){
+      const b=new THREE.Mesh(new THREE.BoxGeometry(1.55,.18,1.55),material('#fffdf2'));
+      b.position.set(x,.2,z);b.rotation.y=rotation;b.castShadow=true;scene.add(b);
+    }
+    base(first[0],first[2],Math.PI/4);base(second[0],second[2],Math.PI/4);base(third[0],third[2],Math.PI/4);
+    const homeShape=new THREE.Shape();homeShape.moveTo(-.95,-.65);homeShape.lineTo(.95,-.65);homeShape.lineTo(.95,.15);homeShape.lineTo(0,1.05);homeShape.lineTo(-.95,.15);homeShape.closePath();
+    const homePlate=new THREE.Mesh(new THREE.ShapeGeometry(homeShape),material('#fffdf2'));
+    homePlate.rotation.x=-Math.PI/2;homePlate.position.set(0,.19,36);scene.add(homePlate);
+
+    // Batter boxes and a small catcher's box.
+    const chalk=material('#f5f1df');
+    function groundLine(x1,z1,x2,z2){
+      const geometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(x1,.18,z1),new THREE.Vector3(x2,.18,z2)]);
+      scene.add(new THREE.Line(geometry,new THREE.LineBasicMaterial({color:'#f6f0dc'})));
+    }
+    groundLine(-3.5,34,-3.5,39);groundLine(-3.5,39,-1.5,39);groundLine(-1.5,39,-1.5,34);
+    groundLine(1.5,34,1.5,39);groundLine(1.5,39,3.5,39);groundLine(3.5,39,3.5,34);
+    groundLine(-2.5,42,2.5,42);groundLine(-2.5,42,-2.5,44);groundLine(2.5,42,2.5,44);
+
+    // Outfield fence: low fence only, no roof or tall columns.
+    const fenceMat=material('#174d31');
+    for(let i=0;i<34;i++){
+      const a1=-1.12+(2.24*i/34),a2=-1.12+(2.24*(i+1)/34);
+      const x1=46*Math.sin(a1),z1=-14-38*Math.cos(a1);
+      const x2=46*Math.sin(a2),z2=-14-38*Math.cos(a2);
+      const dx=x2-x1,dz=z2-z1,len=Math.hypot(dx,dz);
+      const wall=new THREE.Mesh(new THREE.BoxGeometry(len,2.25,.48),fenceMat);
+      wall.position.set((x1+x2)/2,1.12,(z1+z2)/2);wall.rotation.y=Math.atan2(-dz,dx);wall.castShadow=true;scene.add(wall);
+    }
+    const wallTop=[];
+    for(let i=0;i<=60;i++){const a=-1.12+2.24*i/60;wallTop.push([46*Math.sin(a),2.35,-14-38*Math.cos(a)]);}
+    addLine(wallTop,'#e6e9db',.9);
+
+    // Simplified grandstand crowd blocks; intentionally no roof or support columns.
+    const crowdGeo=new THREE.BoxGeometry(.86,.72,.68);
+    const crowdMat=new THREE.MeshStandardMaterial({color:'#ffffff',roughness:1});
+    const crowd=[];
+    const crowdColors=['#536d78','#8b9b8e','#b2a17a','#637e69','#9d7770','#d0d0c2'];
+    for(let row=0;row<8;row++){
+      const radius=65+row*1.85;
+      for(let col=0;col<47;col++){
+        const a=-1.16+(2.32*col/46);
+        const x=radius*Math.sin(a),z=2-radius*Math.cos(a);
+        const y=1.2+row*.76;
+        crowd.push({x,y,z,a,color:crowdColors[(row*7+col*3)%crowdColors.length]});
+      }
+    }
+    const seats=new THREE.InstancedMesh(crowdGeo,crowdMat,crowd.length);
+    const dummy=new THREE.Object3D();
+    crowd.forEach((c,i)=>{
+      dummy.position.set(c.x,c.y,c.z);dummy.rotation.y=c.a;dummy.updateMatrix();seats.setMatrixAt(i,dummy.matrix);seats.setColorAt(i,new THREE.Color(c.color));
+    });
+    seats.instanceMatrix.needsUpdate=true;if(seats.instanceColor)seats.instanceColor.needsUpdate=true;scene.add(seats);
+
+    // Outer stand rail and simple scoreboard beyond center field.
+    const rail=[];for(let i=0;i<=50;i++){const a=-1.16+2.32*i/50;rail.push([84*Math.sin(a),7.5,2-84*Math.cos(a)]);}addLine(rail,'#d9e0d8',.65);
+    const board=new THREE.Mesh(new THREE.BoxGeometry(15,6,.8),material('#173e2b'));
+    board.position.set(0,8,-76);scene.add(board);
+    const boardFrame=new THREE.Mesh(new THREE.BoxGeometry(15.5,6.5,.25),material('#d7ded6'));
+    boardFrame.position.set(0,8,-76.42);scene.add(boardFrame);
+    const boardInner=new THREE.Mesh(new THREE.BoxGeometry(14.7,5.6,.18),material('#173e2b'));
+    boardInner.position.set(0,8,-76.2);scene.add(boardInner);
+    addTextSprite('YOZEF STADIUM',0,8.2,-75.45,8.5,.8,'#f8f4dd','#173e2b',false);
+  }
+
+  function addTextSprite(text,x,y,z,width=4.5,height=.9,color='#ffffff',background='#173e2b',isPlayerLabel=true){
+    // 選手名札は大きな文字・濃い背景・縁取りで、遠くからも読めるようにする。
+    const c=document.createElement('canvas');
+    c.width=isPlayerLabel?768:512;
+    c.height=isPlayerLabel?192:128;
+    const ctx=c.getContext('2d');
+    const w=c.width,h=c.height;
+    const radius=isPlayerLabel?34:18;
+    const pad=isPlayerLabel?10:6;
+    ctx.clearRect(0,0,w,h);
+    ctx.beginPath();
+    ctx.moveTo(pad+radius,pad);
+    ctx.lineTo(w-pad-radius,pad);
+    ctx.quadraticCurveTo(w-pad,pad,w-pad,pad+radius);
+    ctx.lineTo(w-pad,h-pad-radius);
+    ctx.quadraticCurveTo(w-pad,h-pad,w-pad-radius,h-pad);
+    ctx.lineTo(pad+radius,h-pad);
+    ctx.quadraticCurveTo(pad,h-pad,pad,h-pad-radius);
+    ctx.lineTo(pad,pad+radius);
+    ctx.quadraticCurveTo(pad,pad,pad+radius,pad);
+    ctx.closePath();
+    ctx.fillStyle=background;
+    ctx.globalAlpha=isPlayerLabel?.97:.92;
+    ctx.fill();
+    ctx.globalAlpha=1;
+    ctx.lineWidth=isPlayerLabel?9:5;
+    ctx.strokeStyle=isPlayerLabel?'rgba(255,255,255,.96)':'rgba(255,255,255,.65)';
+    ctx.stroke();
+    ctx.fillStyle=color;
+    ctx.font=isPlayerLabel?'900 76px system-ui, sans-serif':'bold 54px system-ui, sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.lineJoin='round';
+    ctx.lineWidth=isPlayerLabel?11:7;
+    ctx.strokeStyle='rgba(0,0,0,.78)';
+    ctx.strokeText(text,w/2,h/2,w-70);
+    ctx.fillText(text,w/2,h/2,w-70);
+
+    const tex=new THREE.CanvasTexture(c);
+    tex.colorSpace=THREE.SRGBColorSpace;
+    tex.anisotropy=renderer?.capabilities?.getMaxAnisotropy?.()||1;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));
+    // 名札は以前より大きくし、選手の頭より少し高い位置に表示する。
+    if(isPlayerLabel){width=8.2;height=1.9;y+=.65;}
+    sprite.position.set(x,y,z);
+    sprite.scale.set(width,height,1);
+    sprite.renderOrder=100;
+    if(isPlayerLabel){sprite.userData.isNameLabel=true;(playerGroup||scene).add(sprite);}else scene.add(sprite);
+       ctx.stroke();
+    ctx.fillStyle=color;
+    ctx.font=isPlayerLabel?'900 76px system-ui, sans-serif':'bold 54px system-ui, sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.lineJoin='round';
+    ctx.lineWidth=isPlayerLabel?11:7;
+    ctx.strokeStyle='rgba(0,0,0,.78)';
+    ctx.strokeText(text,w/2,h/2,w-70);
+    ctx.fillText(text,w/2,h/2,w-70);
+
+    const tex=new THREE.CanvasTexture(c);
+    tex.colorSpace=THREE.SRGBColorSpace;
+    tex.anisotropy=renderer?.capabilities?.getMaxAnisotropy?.()||1;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));
+    // 名札は以前より大きくし、選手の頭より少し高い位置に表示する。
+    if(isPlayerLabel){width=8.2;height=1.9;y+=.65;}
+    sprite.position.set(x,y,z);
+    sprite.scale.set(width,height,1);
+    sprite.renderOrder=100;
+    if(isPlayerLabel){sprite.userData.isNameLabel=true;(playerGroup||scene).add(sprite);}else scene.add(sprite);
+    return sprite;
+  }
+
+  function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
+    const group=new THREE.Group();
+    const jersey=material(empty?'#9ba99e':cpu?'#e4e7e5':'#174f9a');
+    const pants=material(cpu?'#d9dfdd':'#f2f3ed');
+    const skin=material('#d5a77f');
+    const cap=material(cpu?'#64716a':'#153f79');
+    const shoe=material('#202823');
+    const addMesh=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;group.add(m);return m;};
+    // Legs and shoes.
+    addMesh(new THREE.CylinderGeometry(.14,.12,.66,8),pants,-.17,.42,0);
+    addMesh(new THREE.CylinderGeometry(.14,.12,.66,8),pants,.17,.42,0);
+    addMesh(new THREE.BoxGeometry(.32,.13,.48),shoe,-.17,.09,.08);
+    addMesh(new THREE.BoxGeometry(.32,.13,.48),shoe,.17,.09,.08);
+    // Torso, sleeves, arms, head, and cap: a clean 2–3-heads-tall placeholder style.
+    addMesh(new THREE.CylinderGeometry(.28,.34,.76,10),jersey,0,1.14,0);
+    const leftArm=addMesh(new THREE.CylinderGeometry(.105,.12,.62,8),jersey,-.38,1.18,0);leftArm.rotation.z=-.22;
+    const rightArm=addMesh(new THREE.CylinderGeometry(.105,.12,.62,8),jersey,.38,1.18,0);rightArm.rotation.z=.22;
+    addMesh(new THREE.SphereGeometry(.27,14,12),skin,0,1.78,0);
+    addMesh(new THREE.CylinderGeometry(.29,.29,.12,12),cap,0,2.01,0);
+    const brim=addMesh(new THREE.BoxGeometry(.42,.055,.23),cap,0,1.99,.22);
+    addMesh(new THREE.BoxGeometry(.10,.36,.035),material('#ffffff'),0,1.13,.35);
+    group.position.set(position[0],position[1],position[2]);
+    group.scale.setScalar(empty?.86:1);
+    if(cpu)group.rotation.y=Math.PI;
+    (playerGroup||scene).add(group);
+    const label=cpu?`CPU ${player.name}`:empty?'未配置':`${slotNumber}番 ${player.name}`;
+    const tag=addTextSprite(label,position[0],3.25,position[2],4.7,.82,empty?'#e5ede7':'#ffffff',cpu?'#4b5c54':'#123c2a');
+    tag.visible=labelsVisible;
+    return group;
+  }
+
+  function clearPlayerGroup(){
+    if(!playerGroup)return;
+    for(const child of [...playerGroup.children]){
+      playerGroup.remove(child);
+      child.traverse?.(obj=>{
+        if(obj.geometry)obj.geometry.dispose();
+        if(obj.material){
+          if(Array.isArray(obj.material))obj.material.forEach(m=>{m.map?.dispose();m.dispose();});
+          else{obj.material.map?.dispose();obj.material.dispose();}
+        }
+      });
+    }
+  }
+
+  function refreshLineup(){
+    if(!stadiumReady)return;
+    clearPlayerGroup();
+    const current=window.yosephCurrentTeam?.()||[];
+    const getPlayer=window.yosephGetPlayer;
+    const used=new Set();
+    current.forEach((slot,index)=>{
+      const pos=slot.position;
+      if(!playerPosition[pos])return;
+      const player=getPlayer?.(slot.playerId);
+      if(player){createPlayerModel(player,index+1,playerPosition[pos],false,false);used.add(pos);}
+    });
+    Object.entries(playerPosition).forEach(([pos,coords])=>{
+      if(!used.has(pos))createPlayerModel({name:'未配置'},' ',coords,false,true);
+    });
+    // CPU-controlled positions from the agreed rules: catcher, first base, and third base.
+    createPlayerModel({name:'捕手'},'', [0,0,42],true,false);
+    createPlayerModel({name:'一塁手'},'', [18,0,24],true,false);
+    createPlayerModel({name:'三塁手'},'', [-18,0,24],true,false);
+    const teamName=document.getElementById('teamName')?.value?.trim()||'マイチーム';
+    const cost=window.yosephCurrentCost?.()??0;
+    const overlay=document.getElementById('stadiumOverlay');
+    overlay.innerHTML=`チーム：${escapeText(teamName)}<br>編成：${current.length} / 6人　・　コスト：${cost} / 60`;
+  }
+  function escapeText(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+  function updateCamera(){
+    if(!camera)return;
+    const x=target.x+distance*Math.sin(phi)*Math.sin(theta);
+    const y=target.y+distance*Math.cos(phi);
+    const z=target.z+distance*Math.sin(phi)*Math.cos(theta);
+    camera.position.set(x,y,z);camera.lookAt(target);
+  }
+  function setCamera(mode){
+    if(mode==='top'){theta=0;phi=.22;distance=125;}
+    else if(mode==='high'){theta=.58;phi=.68;distance=112;}
+    else{theta=.60;phi=.98;distance=112;}
+    updateCamera();
+  }
+  function resize(){
+    if(!renderer||!camera)return;
+    const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
+    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+  }
+  function animate(){
+    animationId=requestAnimationFrame(animate);
+    if(renderer&&scene&&camera)renderer.render(scene,camera);
+  }
+  function init(){
+    if(stadiumReady)return;
+    try{
+      scene=new THREE.Scene();
+      camera=new THREE.PerspectiveCamera(42,1,.1,320);
+      renderer=new THREE.WebGLRenderer({canvas,antialias:true,alpha:false,powerPreference:'high-performance'});
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,1.5));
+      renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+      renderer.outputColorSpace=THREE.SRGBColorSpace;
+      renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.12;
+      createField();
+      playerGroup=new THREE.Group();scene.add(playerGroup);
+      stadiumReady=true;resize();setCamera('home');refreshLineup();animate();
+      errorBox.classList.add('hidden');
+    }catch(error){
+      console.error(error);errorBox.classList.remove('hidden');errorText.textContent='3D表示を開始できませんでした。ブラウザのWebGL設定を確認してください。';
+    }
+  }
+  window.showStadium=function(){init();resize();refreshLineup();};
+  window.refreshStadium=refreshLineup;
+  window.addEventListener('resize',resize);
+  canvas.addEventListener('pointerdown',event=>{if(!stadiumReady)return;pointerDown=true;activePointer=event.pointerId;lastX=event.clientX;lastY=event.clientY;canvas.setPointerCapture(event.pointerId);});
+  canvas.addEventListener('pointermove',event=>{
+    if(!pointerDown||event.pointerId!==activePointer)return;
+    const dx=event.clientX-lastX,dy=event.clientY-lastY;lastX=event.clientX;lastY=event.clientY;
+    theta-=dx*.006;phi=Math.max(.25,Math.min(1.42,phi+dy*.005));updateCamera();
+  });
+  function endPointer(event){if(event.pointerId===activePointer){pointerDown=false;activePointer=null;}}
+  canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);
+  canvas.addEventListener('wheel',event=>{if(!stadiumReady)return;event.preventDefault();distance=Math.max(66,Math.min(155,distance+event.deltaY*.055));updateCamera();},{passive:false});
+  document.getElementById('refreshStadium').addEventListener('click',()=>{window.refreshStadium();});
+  document.getElementById('resetStadiumCamera').addEventListener('click',()=>setCamera('home'));
+  document.getElementById('cameraHome').addEventListener('click',()=>setCamera('home'));
+  document.getElementById('cameraHigh').addEventListener('click',()=>setCamera('high'));
+  document.getElementById('topStadiumCamera').addEventListener('click',()=>setCamera('top'));
+  document.getElementById('toggleStadiumNames').addEventListener('click',event=>{
+    labelsVisible=!labelsVisible;event.currentTarget.textContent=labelsVisible?'選手名を非表示':'選手名を表示';
+    playerGroup?.children.filter(obj=>obj.userData?.isNameLabel).forEach(obj=>obj.visible=labelsVisible);
+  });
+  // Prepare the renderer on first opening to avoid creating a zero-width canvas while hidden.
+})();
+</script>
+
+</body>
+</html>
+  
