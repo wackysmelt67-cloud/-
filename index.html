@@ -334,7 +334,7 @@ const PLAYER_DATA = [
   {
     id:'yamazoe', name:'山添', cost:0, role:'オールG',
     description:'全能力G。コスト0の選手。',
-    stats:{contact:5,power:5,eye:5,clutch:5,speed:5,defense:5,arm:5,pitchSpeed:5,control:5,breaking:5},
+    stats:{contact:5,power:5,eye:5,clutch:5,speed:5,defense:5,arm:5,pitchSpeed:90,control:5,breaking:5},
     grade:'G', confirmed:['all'], special:[]
   }
 ];
@@ -359,7 +359,7 @@ let draggedIndex = null;
 
 function playerById(id){return PLAYER_DATA.find(p=>p.id===id);}
 function statText(value, player){
-  if(player.grade==='G') return 'G';
+  if(player.grade==='G' && value !== player.stats.pitchSpeed) return 'G';
   return String(value ?? '—');
 }
 function isConfirmed(player,key){return player.confirmed?.includes(key) || player.confirmed?.includes('all');}
@@ -480,7 +480,7 @@ function renderPlayerTable(){
     const value=(key)=>p.grade==='G'?'G':`${s[key]}${isConfirmed(p,key)?'':'*'}`;
     return `<tr><td><strong>${escapeHtml(p.name)}</strong><br><span class="muted small">${escapeHtml(p.role)}</span></td><td>${p.cost}</td><td>${value('contact')}</td><td>${value('power')}</td><td>${value('eye')}</td><td>${value('speed')}</td><td>${value('defense')}</td><td>${value('arm')}</td></tr>`;
   }).join('');
-  $('allPlayerDetails').innerHTML=PLAYER_DATA.map(p=>`<div class="player-detail"><strong>${escapeHtml(p.name)}</strong> <span class="role-tag">コスト ${p.cost}</span><p class="muted small">${escapeHtml(p.description)}</p><div class="small">投手能力：球速 ${p.grade==='G'?'G':p.stats.pitchSpeed+' km/h'} / 制球 ${p.grade==='G'?'G':p.stats.control} / 変化量 ${p.grade==='G'?'G':p.stats.breaking}${p.awakening?`<br>覚醒時（仮）：ミート ${p.awakening.contact}・パワー ${p.awakening.power}`:''}</div></div>`).join('');
+  $('allPlayerDetails').innerHTML=PLAYER_DATA.map(p=>`<div class="player-detail"><strong>${escapeHtml(p.name)}</strong> <span class="role-tag">コスト ${p.cost}</span><p class="muted small">${escapeHtml(p.description)}</p><div class="small">投手能力：球速 ${p.stats.pitchSpeed} km/h / 制球 ${p.grade==='G'?'G':p.stats.control} / 変化量 ${p.grade==='G'?'G':p.stats.breaking}${p.awakening?`<br>覚醒時（仮）：ミート ${p.awakening.contact}・パワー ${p.awakening.power}`:''}</div></div>`).join('');
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function saveTeam(){
@@ -688,7 +688,8 @@ renderAll();
     else{
       const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
       const pitchPenalty={fast:4,curve:breaking*.08,slider:breaking*.09,fork:breaking*.1}[pitchType]||0;
-      const contact=clamp(.31+(stat(batter,'contact')-stat(pitcher,'breaking'))*.0022+mode.contact*.003-coursePenalty*.003-pitchPenalty*.002,.12,.78);
+      const speedPenalty=(stat(pitcher,'pitchSpeed',120)-120)*.001;
+      const contact=clamp(.31+(stat(batter,'contact')-stat(pitcher,'breaking'))*.0022+mode.contact*.003-coursePenalty*.003-pitchPenalty*.002-speedPenalty,.12,.78);
       const roll=Math.random();
       if(roll<contact*.68){
         const power=stat(batter,'power')+mode.power;
