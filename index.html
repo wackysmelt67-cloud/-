@@ -1217,7 +1217,7 @@ renderAll();
       if(player){const model=createPlayerModel(player,index+1,playerPosition[pos],false,false);fielderModels[0].push(model);if(pos==='P'){pitcherModel=model;pitcherModels[0]=model;}used.add(pos);}
     });
     Object.entries(playerPosition).forEach(([pos,coords])=>{
-      if(!used.has(pos))createPlayerModel({name:'未配置'},' ',coords,false,true);
+      if(!used.has(pos)){const empty=createPlayerModel({name:'未配置'},' ',coords,false,true);fielderModels[0].push(empty);}
     });
     // CPU側も投手・内野・外野を配置し、攻守交代で表示を切り替える。
     const cpuPlayer=id=>window.yosephGetPlayer?.(id)||{name:'CPU選手'};
@@ -1323,8 +1323,7 @@ renderAll();
         ball.position.set(destination.x*ease,1.1+Math.sin(t*Math.PI)*3+destination.y*ease,destination.z*ease+36*(1-ease));
         activeFielders.forEach((m,i)=>{
           const original=originals[i];
-          if(i===0)return;
-          const weight=i===1?.75:i===2?.65:.42;
+          const weight=i===0?.5:i===1?.75:i===2?.65:.42;
           const dest=new THREE.Vector3(destination.x*weight,0,destination.z*weight);
           if(t<.72)m.position.lerpVectors(original,dest,ease);
           else m.position.lerpVectors(dest,original,(t-.72)/.28);
