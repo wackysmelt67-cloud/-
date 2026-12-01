@@ -90,6 +90,10 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 .stadium-toolbar{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 .stadium-stage{position:relative;width:100%;height:620px;min-height:440px;border-radius:16px;overflow:hidden;background:linear-gradient(#8fc8df 0%,#cbe1e2 48%,#244c36 100%);border:1px solid #cad9cf;touch-action:none}
 #stadiumCanvas{display:block;width:100%;height:100%;outline:none}
+.play-call-banner{position:absolute;z-index:8;left:50%;top:43%;transform:translate(-50%,-50%) scale(.86);padding:14px 24px;border:3px solid rgba(255,255,255,.92);border-radius:16px;background:rgba(12,35,27,.92);color:#fff;font-size:clamp(1.8rem,6vw,3.4rem);font-weight:1000;letter-spacing:.08em;text-align:center;white-space:nowrap;text-shadow:0 3px 8px #0008;box-shadow:0 8px 30px #0007;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease}
+.play-call-banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
+.play-call-banner.home-run{background:rgba(171,44,27,.94);border-color:#ffe5a6}
+.play-call-banner.fine-play{background:rgba(20,76,132,.94);border-color:#d8efff}
 .stadium-overlay{position:absolute;left:12px;top:12px;padding:9px 12px;background:rgba(12,35,24,.78);color:white;border:1px solid rgba(255,255,255,.18);border-radius:11px;font-size:.82rem;pointer-events:none;backdrop-filter:blur(5px)}
 .stadium-controls{position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
 .stadium-controls button{border:1px solid rgba(255,255,255,.25);background:rgba(12,35,24,.82);color:#fff;border-radius:9px;padding:8px 10px;font-size:.78rem;font-weight:750}
@@ -257,6 +261,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <div id="stadiumStageHome"></div>
       <div id="stadiumStage" class="stadium-stage">
         <canvas id="stadiumCanvas" aria-label="3D野球場のプレビュー"></canvas>
+        <div id="playCallBanner" class="play-call-banner" aria-live="polite"></div>
         <div id="stadiumOverlay" class="stadium-overlay">チーム：マイチーム<br>編成：0 / 6人</div>
         <div class="stadium-controls"><button id="cameraHome">標準視点</button><button id="cameraHigh">高い視点</button><button id="zoomInStadium" aria-label="拡大">＋</button><button id="zoomOutStadium" aria-label="縮小">－</button></div>
         <div class="stadium-help">1本指：視点回転　／　2本指：拡大・縮小</div>
@@ -753,6 +758,12 @@ renderAll();
     byId('matchStatus').textContent='試合は自動進行中です。重要場面では自動停止します。';byId('matchStatus').className='match-status';
     render();startAuto();
   }
+  let playCallTimer=null;
+  function showPlayCall(text,type=''){
+    const el=byId('playCallBanner');if(!el)return;
+    clearTimeout(playCallTimer);el.textContent=text;el.className='play-call-banner show'+(type?' '+type:'');
+    playCallTimer=setTimeout(()=>{el.className='play-call-banner';},2400);
+  }
   function addLog(msg){if(!mg)return;mg.logs.unshift(msg);mg.logs=mg.logs.slice(0,35);byId('matchLog').innerHTML=mg.logs.map(x=>`<div>${escapeHtml(x)}</div>`).join('');}
   function currentBatter(side=mg.half){const idx=mg.batIndex[side]%6;return {idx,p:player(mg.teams[side][idx].playerId)};}
   function currentPitcher(){if(mg.half===0){const cpu=mg.teams[1];const idx=cpu.findIndex(s=>s.position==='P');return player(cpu[idx>=0?idx:0].playerId);}return player(mg.teams[0][mg.pitcherIndex].playerId);}
@@ -921,12 +932,13 @@ renderAll();
         const oldBases=mg.bases.slice();
         const runs=advanceHit(bases,side,batterIdx);
         await (window.playFieldingAnimation?.({bases,half:side,kind:'hit'})||Promise.resolve());
+        if(bases===4){showPlayCall('ホームラン！','home-run');addLog(`${batter.name}：ホームラン！${runs?` ${runs}点！`:''}`);}
         await (window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve());
-        addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
+        if(bases!==4)addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
         nextBatter(side);finishAtBat();
       }else if(roll<contact*.68+.22){
         mg.strikes=Math.min(2,mg.strikes+1);addLog('ファウル。');
-      }else{await (window.playFieldingAnimation?.({bases:1,half:side,kind:'out'})||Promise.resolve());mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
+      }else{await (window.playFieldingAnimation?.({bases:1,half:side,kind:'out'})||Promise.resolve());showPlayCall('ファインプレー！','fine-play');mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
     }
     if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：三振！`);}
     else if(mg.balls>=4){walkBatter(side,batterIdx);nextBatter(side);}
@@ -1306,7 +1318,7 @@ renderAll();
       [[12,0,24],[9,0,20],[5,0,15],[0,0,12]],
       [[0,0,12],[-5,0,15],[-9,0,20],[-12,0,24]],
       [[-12,0,24],[-9,0,29],[-4,0,34],[0,0,36]],
-      [[0,0,36],[-4,0,33],[-9,0,28],[12,0,24]]
+      [[0,0,36],[4,0,33],[9,0,28],[12,0,24]]
     ];
     const route=(start,steps)=>{
       const pts=[];let index=start;
