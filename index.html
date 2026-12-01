@@ -301,9 +301,18 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
    ========================================================= */
 const PLAYER_DATA = [
   {
-    id:'yoshida', name:'吉田', cost:60, role:'総合力最強・エース',
-    description:'圧倒的な打撃力と投手力を持つ主力選手。',
-    stats:{contact:100,power:100,eye:95,clutch:100,speed:80,defense:85,arm:90,pitchSpeed:158,control:97,breaking:98},
+    id:'yoshida', name:'吉田', cost:60, role:'総合力最強・6球種エース',
+    description:'160km/hの速球と高い制球力に加え、6種類の変化球を使い分ける最強クラスの投手。',
+    stats:{contact:100,power:100,eye:95,clutch:100,speed:80,defense:85,arm:90,pitchSpeed:160,control:95,breaking:4},
+    pitchType:'6球種・万能型',
+    pitchTypes:[
+      {id:'sweeper',name:'スイーパー',breaking:4},
+      {id:'curve',name:'カーブ',breaking:3},
+      {id:'fork',name:'フォーク',breaking:4},
+      {id:'shoot',name:'シュート',breaking:3},
+      {id:'cut',name:'カットボール',breaking:3},
+      {id:'changeup',name:'チェンジアップ',breaking:4}
+    ],
     confirmed:['contact','power','eye','clutch','speed','defense','arm','pitchSpeed','control','breaking'],
     special:[]
   },
