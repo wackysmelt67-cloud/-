@@ -905,7 +905,7 @@ function addTextSprite(text,x,y,z,width=4.5,height=.9,color='#ffffff',background
     const brim=addMesh(new THREE.BoxGeometry(.42,.055,.23),cap,0,1.99,.22);
     addMesh(new THREE.BoxGeometry(.10,.36,.035),material('#ffffff'),0,1.13,.35);
     group.position.set(position[0],position[1],position[2]);
-    group.scale.setScalar(empty?.86:1);
+    group.scale.setScalar(empty ? .86 : 1);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
     const label=cpu?`CPU ${player.name}`:empty?'未配置':`${slotNumber}番 ${player.name}`;
