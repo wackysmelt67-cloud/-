@@ -999,16 +999,26 @@ renderAll();
     const z=target.z+distance*Math.sin(phi)*Math.cos(theta);
     camera.position.set(x,y,z);camera.lookAt(target);
   }
+  function isPortraitScreen(){
+    return window.matchMedia('(max-width: 650px)').matches && stage.clientWidth < stage.clientHeight;
+  }
   function setCamera(mode){
-    if(mode==='top'){theta=0;phi=.22;distance=125;}
-    else if(mode==='high'){theta=.58;phi=.68;distance=112;}
-    else{theta=.60;phi=.98;distance=112;}
+    const mobile=isPortraitScreen();
+    if(mode==='top'){theta=0;phi=.22;distance=mobile?145:125;}
+    else if(mode==='high'){theta=.58;phi=.68;distance=mobile?148:112;}
+    else{theta=.60;phi=.98;distance=mobile?138:112;}
     updateCamera();
   }
   function resize(){
     if(!renderer||!camera)return;
     const w=Math.max(1,stage.clientWidth),h=Math.max(1,stage.clientHeight);
-    renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix();
+    const mobile=window.matchMedia('(max-width: 650px)').matches && w<h;
+    renderer.setSize(w,h,false);
+    camera.aspect=w/h;
+    // Portrait screens have a narrow horizontal field of view. Widen the lens
+    // and pull the camera back so LF/CF/RF remain visible together.
+    camera.fov=mobile?78:42;
+    camera.updateProjectionMatrix();
   }
   function animate(){
     animationId=requestAnimationFrame(animate);
@@ -1043,7 +1053,7 @@ renderAll();
   });
   function endPointer(event){if(event.pointerId===activePointer){pointerDown=false;activePointer=null;}}
   canvas.addEventListener('pointerup',endPointer);canvas.addEventListener('pointercancel',endPointer);
-  canvas.addEventListener('wheel',event=>{if(!stadiumReady)return;event.preventDefault();distance=Math.max(66,Math.min(155,distance+event.deltaY*.055));updateCamera();},{passive:false});
+  canvas.addEventListener('wheel',event=>{if(!stadiumReady)return;event.preventDefault();const mobile=isPortraitScreen();distance=Math.max(mobile?90:66,Math.min(mobile?190:155,distance+event.deltaY*.055));updateCamera();},{passive:false});
   document.getElementById('refreshStadium').addEventListener('click',()=>{window.refreshStadium();});
   document.getElementById('resetStadiumCamera').addEventListener('click',()=>setCamera('home'));
   document.getElementById('cameraHome').addEventListener('click',()=>setCamera('home'));
