@@ -1143,9 +1143,10 @@ renderAll();
     // スマホは球場全体を映すためカメラが遠くなるので、選手名札を大きくする。
     if(isPlayerLabel){
       const mobile=window.matchMedia('(max-width: 650px)').matches;
-      width=mobile?16:8.2;
-      height=mobile?3.7:1.9;
-      y+=mobile?1.15:.65;
+      // 名札は選手より目立たないサイズにし、画面を塞がない。
+      width=mobile?7.2:5.2;
+      height=mobile?1.45:1.05;
+      y+=mobile?.55:.4;
     }
     sprite.position.set(x,y,z);
     sprite.scale.set(width,height,1);
@@ -1398,9 +1399,9 @@ renderAll();
   }
   function setCamera(mode){
     const mobile=isPortraitScreen();
-    if(mode==='top'){theta=0;phi=.22;distance=mobile?145:125;}
-    else if(mode==='high'){theta=.58;phi=.68;distance=mobile?148:112;}
-    else{theta=.60;phi=.98;distance=mobile?138:112;}
+    if(mode==='top'){theta=0;phi=.22;distance=mobile?120:125;}
+    else if(mode==='high'){theta=.58;phi=.68;distance=mobile?118:112;}
+    else{theta=.60;phi=.98;distance=mobile?108:112;}
     updateCamera();
   }
   function resize(){
@@ -1409,9 +1410,9 @@ renderAll();
     const mobile=window.matchMedia('(max-width: 650px)').matches && w<h;
     renderer.setSize(w,h,false);
     camera.aspect=w/h;
-    // Portrait screens have a narrow horizontal field of view. Widen the lens
-    // and pull the camera back so LF/CF/RF remain visible together.
-    camera.fov=mobile?78:42;
+    // Portrait screens use a slightly tighter field of view so players are
+    // easier to see without relying on maximum pinch zoom.
+    camera.fov=mobile?68:42;
     camera.updateProjectionMatrix();
   }
   function animate(){
@@ -1460,7 +1461,7 @@ renderAll();
       const gap=pointerGap();
       if(pinchStartGap>0&&gap>0){
         const mobile=isPortraitScreen();
-        distance=Math.max(mobile?90:66,Math.min(mobile?190:155,pinchStartDistance*pinchStartGap/gap));
+        distance=Math.max(mobile?72:66,Math.min(mobile?170:155,pinchStartDistance*pinchStartGap/gap));
         updateCamera();
       }
       return;
@@ -1482,7 +1483,7 @@ renderAll();
   function zoomStadium(amount){
     if(!stadiumReady)return;
     const mobile=isPortraitScreen();
-    distance=Math.max(mobile?90:66,Math.min(mobile?190:155,distance+amount));
+    distance=Math.max(mobile?72:66,Math.min(mobile?170:155,distance+amount));
     updateCamera();
   }
   canvas.addEventListener('wheel',event=>{if(!stadiumReady)return;event.preventDefault();zoomStadium(event.deltaY*.055);},{passive:false});
