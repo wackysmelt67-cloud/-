@@ -883,6 +883,8 @@ renderAll();
     const side=mg.half,{idx:batterIdx,p:batter}=currentBatter(side),pitcher=currentPitcher();
     const mode=modes[byId('matchBatMode').value]||modes.normal;
     const pitchType=byId('matchPitchType').value,course=byId('matchPitchCourse').value;
+    // 3D演出：投手の腕振りとボールの軌道を再生（試合結果の判定ロジックは変更しない）。
+    window.playPitchAnimation?.({course,pitchType});
     const pitchSide=1-side;
     mg.stats[pitchSide][Math.max(0,mg.half===0?(mg.teams[1].findIndex(s=>s.position==='P')<0?0:mg.teams[1].findIndex(s=>s.position==='P')):mg.pitcherIndex)].pitches++;
     const control=stat(pitcher,'control'),breaking=stat(pitcher,'breaking');
@@ -962,7 +964,7 @@ renderAll();
     return;
   }
 
-  let scene,camera,renderer,playerGroup,stadiumReady=false,labelsVisible=true,animationId=0;
+  let scene,camera,renderer,playerGroup,pitcherModel=null,pitchBall=null,pitchAnimationBusy=false,stadiumReady=false,labelsVisible=true,animationId=0;
   let target=new THREE.Vector3(0,0,-7),distance=112,theta=.60,phi=.98;
   const activePointers=new Map();
   let lastX=0,lastY=0,pinchStartGap=0,pinchStartDistance=112;
@@ -1161,6 +1163,7 @@ renderAll();
     addMesh(new THREE.CylinderGeometry(.28,.34,.76,10),jersey,0,1.14,0);
     const leftArm=addMesh(new THREE.CylinderGeometry(.105,.12,.62,8),jersey,-.38,1.18,0);leftArm.rotation.z=-.22;
     const rightArm=addMesh(new THREE.CylinderGeometry(.105,.12,.62,8),jersey,.38,1.18,0);rightArm.rotation.z=.22;
+    group.userData.pitchArm=rightArm;
     addMesh(new THREE.SphereGeometry(.27,14,12),skin,0,1.78,0);
     addMesh(new THREE.CylinderGeometry(.29,.29,.12,12),cap,0,2.01,0);
     const brim=addMesh(new THREE.BoxGeometry(.42,.055,.23),cap,0,1.99,.22);
@@ -1179,6 +1182,7 @@ renderAll();
   }
 
   function clearPlayerGroup(){
+    pitcherModel=null;
     if(!playerGroup)return;
     for(const child of [...playerGroup.children]){
       playerGroup.remove(child);
@@ -1202,7 +1206,7 @@ renderAll();
       const pos=slot.position;
       if(!playerPosition[pos])return;
       const player=getPlayer?.(slot.playerId);
-      if(player){createPlayerModel(player,index+1,playerPosition[pos],false,false);used.add(pos);}
+      if(player){const model=createPlayerModel(player,index+1,playerPosition[pos],false,false);if(pos==='P')pitcherModel=model;used.add(pos);}
     });
     Object.entries(playerPosition).forEach(([pos,coords])=>{
       if(!used.has(pos))createPlayerModel({name:'未配置'},' ',coords,false,true);
@@ -1217,6 +1221,51 @@ renderAll();
     overlay.innerHTML=`チーム：${escapeText(teamName)}<br>編成：${current.length} / 6人　・　コスト：${cost} / 60`;
   }
   function escapeText(v){return String(v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}
+
+  // 投球アニメーション：投手の腕振り→リリース→ホーム方向へのボール移動。
+  // アニメーションは見た目のみで、既存の確率・打席判定には影響しない。
+  window.playPitchAnimation=function({course='center',pitchType='fast'}={}){
+    if(!stadiumReady||!scene||pitchAnimationBusy)return Promise.resolve();
+    pitchAnimationBusy=true;
+    const arm=pitcherModel?.userData?.pitchArm;
+    const originalArm=arm?.rotation.z??.22;
+    const start=performance.now();
+    const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.48});
+    const ball=new THREE.Mesh(new THREE.SphereGeometry(.19,14,12),ballMat);
+    ball.castShadow=true;
+    ball.visible=false;
+    scene.add(ball);
+    const courseX={inside:-1.05,outside:1.05,center:0,high:0,low:0}[course]??0;
+    const courseY={high:2.65,low:1.05,center:1.85,inside:1.85,outside:1.85}[course]??1.85;
+    const duration=690;
+    return new Promise(resolve=>{
+      function frame(now){
+        const elapsed=now-start;
+        const wind=Math.min(1,elapsed/220);
+        if(arm)arm.rotation.z=originalArm-Math.sin(wind*Math.PI)*1.55;
+        if(pitcherModel)pitcherModel.rotation.x=-Math.sin(Math.min(1,elapsed/340)*Math.PI)*.10;
+        if(elapsed>=220){
+          ball.visible=true;
+          const t=Math.min(1,(elapsed-220)/(duration-220));
+          const ease=1-Math.pow(1-t,2);
+          const x=courseX*ease;
+          const z=24+12*ease;
+          const y=2.15+(courseY-2.15)*ease+Math.sin(t*Math.PI)*(.7+(pitchType==='curve'?.65:pitchType==='fork'?.38:.12));
+          ball.position.set(x,y,z);
+        }
+        if(elapsed<duration){
+          requestAnimationFrame(frame);
+        }else{
+          if(arm)arm.rotation.z=originalArm;
+          if(pitcherModel)pitcherModel.rotation.x=0;
+          scene.remove(ball);ball.geometry.dispose();ballMat.dispose();
+          pitchAnimationBusy=false;
+          resolve();
+        }
+      }
+      requestAnimationFrame(frame);
+    });
+  };
 
   function updateCamera(){
     if(!camera)return;
