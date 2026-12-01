@@ -1,0 +1,16 @@
+{
+  "id": "./",
+  "name": "ヨゼフ栄冠ナイン",
+  "short_name": "ヨゼフ栄冠",
+  "description": "友達と遊べる野球ゲーム",
+  "lang": "ja",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#edf2ef",
+  "theme_color": "#10291f",
+  "icons": [
+    { "src": "./icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }
+  ]
+}
