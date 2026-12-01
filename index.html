@@ -390,14 +390,14 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       </ul>
       <h2 style="margin-top:22px">実装状況</h2>
       <p>第2版では、選手データ表示、6枠の編成、重複選択、コスト計算、打順変更、守備位置設定、同じブラウザへの保存に加え、3D球場と仮選手モデルの守備配置プレビューを実装しています。</p>
-      <p class="muted small">実際の投球・打撃判定、選手の実写に近い顔モデルや個別ユニフォーム、オンラインのルーム一覧・試合同期、通算成績・リプレイ・実況などは、これから順番に実装します。</p>
+      <p class="muted small">CPU戦とオンラインルーム・試合経過同期を実装中です。オンライン試合はホストが自動進行し、ゲストにスコア・打順・試合ログを配信します。各プレイヤーが投球・打撃を個別操作する機能、通算成績・リプレイ・実況は今後の実装項目です。</p>
     </div>
   </section>
 
 
   <section id="matchView" class="hidden">
     <div class="panel">
-      <div class="section-head"><div><h2>試合モード</h2><p>3D球場を大きく表示し、重要場面の指示も球場上に重ねて表示します。</p></div><span class="role-tag">対CPU・試作版</span></div>
+      <div class="section-head"><div><h2>試合モード</h2><p>3D球場を大きく表示し、重要場面の指示も球場上に重ねて表示します。</p></div><span class="role-tag">CPU／オンライン試作</span></div>
       <div class="match-flex">
         <div class="field"><label for="matchInnings">試合イニング</label><select id="matchInnings"><option value="3">3イニング</option><option value="5">5イニング</option><option value="7">7イニング</option><option value="9" selected>9イニング</option></select></div>
         <div class="field" id="matchPitcherField"><label for="matchPitcher">投手交代</label><select id="matchPitcher"></select></div>
@@ -750,13 +750,15 @@ renderAll();
 <script>
 /* =========================================================
    試合エンジン v1：既存の選手データ・保存済み編成を利用
-   ローカル対CPU版。オンライン同期・通算ランキングは未実装。
+   CPU戦とFirebaseルーム同期を搭載。オンライン試合はホスト側で自動進行する試作版。
    ========================================================= */
 (function(){
   const byId=id=>document.getElementById(id);
   const $match=byId;
   let mg=null;
   let autoTimer=null;
+  let online={mode:'offline',code:null,roomRef:null,roomData:null,hostName:'',guestName:'',uid:null,lastStateAt:0};
+  let onlineListener=null;
   const AUTO_DELAY=3600;
   const names={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク',cut:'カットボール',shoot:'シュート',changeup:'チェンジアップ',knuckleCurve:'ナックルカーブ'};
   const modes={normal:{label:'通常',contact:0,power:0,patience:0},contact:{label:'ミート重視',contact:15,power:-7,patience:0},power:{label:'強振',contact:-13,power:18,patience:-3},patient:{label:'慎重',contact:-3,power:-4,patience:15},aggressive:{label:'積極',contact:4,power:3,patience:-10}};
@@ -882,9 +884,9 @@ renderAll();
     const occupied=mg.bases.map((runner,i)=>runner!==null&&runner!==undefined?['一塁','二塁','三塁'][i]:null).filter(Boolean);
     byId('matchLiveHud').innerHTML=`<div class="live-count"><b>B ${mg.balls}</b><b>S ${mg.strikes}</b><b>O ${mg.outs}</b></div><div class="live-bases">走者：${occupied.length?occupied.join('・'):'なし'}</div>`;
     window.syncMatchScene?.(mg.half,mg.bases,mg.teams[mg.half][mg.batIndex[mg.half]%6]?.playerId);
-    byId('matchNextPitch').disabled=mg.finished||!mg.paused;
-    byId('matchPause').disabled=mg.finished||mg.paused;
-    byId('matchResume').disabled=mg.finished||!mg.paused;
+    byId('matchNextPitch').disabled=mg.finished||!mg.paused||online.mode==='guest';
+    byId('matchPause').disabled=mg.finished||mg.paused||online.mode==='guest';
+    byId('matchResume').disabled=mg.finished||!mg.paused||online.mode==='guest';
     byId('matchDecisionPanel').classList.toggle('hidden',!mg.paused||!mg.importantPause);
     const batter=currentBatter(),pitcher=currentPitcher();
     byId('matchPitcherName').textContent=pitcher?.name||'---';
@@ -1088,8 +1090,9 @@ renderAll();
     const resultNames=mg.teamNames||[teamName(),'CPUチーム'];
     const winner=mg.scores[0]===mg.scores[1]?'引き分け':mg.scores[0]>mg.scores[1]?resultNames[0]:resultNames[1];
     const lines=mg.teams[0].map((slot,i)=>{const p=player(slot.playerId),st=mg.stats[0][i];return `<tr><td>${escapeHtml(p.name)}</td><td>${st.ab}</td><td>${st.h}</td><td>${st.hr}</td><td>${st.rbi}</td></tr>`;}).join('');
-    byId('matchResultText').innerHTML=`<p><strong>${escapeHtml(winner)}の${winner==='引き分け'?'': '勝ち！'}</strong>　${mg.scores[0]} - ${mg.scores[1]}</p><h3>自チーム打撃成績</h3><div class="match-table"><table><thead><tr><th>選手</th><th>打数</th><th>安打</th><th>本塁打</th><th>打点</th></tr></thead><tbody>${lines}</tbody></table></div><p class="note">この段階では試合履歴・MVP・オンライン対戦・全体ランキングはまだ接続していません。</p>`;
+    byId('matchResultText').innerHTML=`<p><strong>${escapeHtml(winner)}の${winner==='引き分け'?'': '勝ち！'}</strong>　${mg.scores[0]} - ${mg.scores[1]}</p><h3>ホストチーム打撃成績</h3><div class="match-table"><table><thead><tr><th>選手</th><th>打数</th><th>安打</th><th>本塁打</th><th>打点</th></tr></thead><tbody>${lines}</tbody></table></div><p class="note">オンライン対戦は試作版です。試合進行はホスト側で自動処理し、ゲスト側には試合経過を同期します。</p>`;
     byId('matchStatus').textContent='試合終了。新しい試合を始める場合は「試合開始」を押してください。';
+    updateOnlineControls();
   }
 
   function onlineStatus(message,bad=false){
@@ -1101,9 +1104,9 @@ renderAll();
     byId('onlineCreateRoom').disabled=active;
     byId('onlineJoinRoom').disabled=active;
     byId('onlineLeaveRoom').disabled=!active;
-    byId('matchStart').disabled=online.mode==='guest'||(online.mode==='host'&&!online.roomData?.guestTeam);
+    byId('matchStart').disabled=online.mode==='guest'||(online.mode==='host'&&(!online.roomData?.guestTeam||(mg&&!mg.finished)));
     const guest=online.mode==='guest';
-    ['matchPause','matchResume','matchNextPitch','matchPitchType','matchPitchCourse','matchBatMode','matchPitcher','matchDecisionResume'].forEach(id=>{const el=byId(id);if(el)el.disabled=guest;});
+    ['matchPause','matchResume','matchNextPitch','matchPitchType','matchPitchCourse','matchBatMode','matchPitcher','matchDecisionResume','matchReset'].forEach(id=>{const el=byId(id);if(el)el.disabled=guest;});
   }
   function detachOnlineListener(){
     if(online.roomRef&&onlineListener)online.roomRef.off('value',onlineListener);
