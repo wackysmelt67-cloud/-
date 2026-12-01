@@ -918,13 +918,13 @@ renderAll();
         mg.stats[side][batterIdx].ab++;mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;
         const oldBases=mg.bases.slice();
         const runs=advanceHit(bases,side,batterIdx);
-        await (window.playFieldingAnimation?.({bases})||Promise.resolve());
+        await (window.playFieldingAnimation?.({bases,half:side})||Promise.resolve());
         await (window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve());
         addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
         nextBatter(side);finishAtBat();
       }else if(roll<contact*.68+.22){
         mg.strikes=Math.min(2,mg.strikes+1);addLog('ファウル。');
-      }else{await (window.playFieldingAnimation?.({bases:1})||Promise.resolve());mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
+      }else{await (window.playFieldingAnimation?.({bases:1,half:side})||Promise.resolve());mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
     }
     if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：三振！`);}
     else if(mg.balls>=4){walkBatter(side,batterIdx);nextBatter(side);}
@@ -972,7 +972,7 @@ renderAll();
     return;
   }
 
-  let scene,camera,renderer,playerGroup,pitcherModel=null,batterModel=null,batterBat=null,runnerModels=[[],[]],fielderModels=[],pitchBall=null,pitchAnimationBusy=false,stadiumReady=false,labelsVisible=true,animationId=0;
+  let scene,camera,renderer,playerGroup,pitcherModel=null,pitcherModels=[null,null],batterModel=null,batterBat=null,runnerModels=[[],[]],fielderModels=[[],[]],pitchBall=null,pitchAnimationBusy=false,stadiumReady=false,labelsVisible=true,animationId=0;
   let target=new THREE.Vector3(0,0,-7),distance=112,theta=.60,phi=.98;
   const activePointers=new Map();
   let lastX=0,lastY=0,pinchStartGap=0,pinchStartDistance=112;
@@ -1190,7 +1190,7 @@ renderAll();
   }
 
   function clearPlayerGroup(){
-    pitcherModel=null;batterModel=null;batterBat=null;fielderModels=[];runnerModels=[[],[]];
+    pitcherModel=null;pitcherModels=[null,null];batterModel=null;batterBat=null;fielderModels=[[],[]];runnerModels=[[],[]];
     if(!playerGroup)return;
     for(const child of [...playerGroup.children]){
       playerGroup.remove(child);
@@ -1214,15 +1214,23 @@ renderAll();
       const pos=slot.position;
       if(!playerPosition[pos])return;
       const player=getPlayer?.(slot.playerId);
-      if(player){const model=createPlayerModel(player,index+1,playerPosition[pos],false,false);fielderModels.push(model);if(pos==='P')pitcherModel=model;used.add(pos);}
+      if(player){const model=createPlayerModel(player,index+1,playerPosition[pos],false,false);fielderModels[0].push(model);if(pos==='P'){pitcherModel=model;pitcherModels[0]=model;}used.add(pos);}
     });
     Object.entries(playerPosition).forEach(([pos,coords])=>{
       if(!used.has(pos))createPlayerModel({name:'未配置'},' ',coords,false,true);
     });
-    // CPU-controlled positions from the agreed rules: catcher, first base, and third base.
-    fielderModels.push(createPlayerModel({name:'捕手'},'', [0,0,42],true,false));
-    fielderModels.push(createPlayerModel({name:'一塁手'},'', [18,0,24],true,false));
-    fielderModels.push(createPlayerModel({name:'三塁手'},'', [-18,0,24],true,false));
+    // CPU側も投手・内野・外野を配置し、攻守交代で表示を切り替える。
+    const cpuPlayer=id=>window.yosephGetPlayer?.(id)||{name:'CPU選手'};
+    const cpuPositions={P:[0,0,24],'2B':[6,0,11],SS:[-6,0,11],LF:[-30,0,-12],CF:[0,0,-32],RF:[30,0,-12]};
+    Object.entries(cpuPositions).forEach(([pos,coords])=>{
+      const id=pos==='P'?'higo':pos==='2B'?'iwano':pos==='SS'?'kawamoto':'yamazoe';
+      const model=createPlayerModel(cpuPlayer(id),'',coords,true,false);
+      fielderModels[1].push(model);
+      if(pos==='P')pitcherModels[1]=model;
+    });
+    fielderModels[1].push(createPlayerModel({name:'捕手'},'', [0,0,42],true,false));
+    fielderModels[1].push(createPlayerModel({name:'一塁手'},'', [18,0,24],true,false));
+    fielderModels[1].push(createPlayerModel({name:'三塁手'},'', [-18,0,24],true,false));
     // 打者はホームベース横のバッターボックスに常時配置する。
     batterModel=createPlayerModel({name:'打者'},'', [2.25,0,34.2],true,false);
     batterModel.rotation.y=Math.PI;
@@ -1247,6 +1255,9 @@ renderAll();
     if(!batterModel)return;
     batterModel.position.set(half===0?2.25:-2.25,0,34.2);
     batterModel.rotation.y=half===0?Math.PI:0;
+    pitcherModel=pitcherModels[half===0?1:0]||pitcherModels[0];
+    fielderModels[0].forEach(m=>{m.visible=half===1;});
+    fielderModels[1].forEach(m=>{m.visible=half===0;});
     const spots=[[12,0,24],[0,0,12],[-12,0,24]];
     for(let side=0;side<2;side++)runnerModels[side]?.forEach((model,i)=>{
       model.position.set(...spots[i]);
@@ -1296,12 +1307,13 @@ renderAll();
       requestAnimationFrame(frame);
     });
   };
-  window.playFieldingAnimation=function({bases=1}={}){
-    if(!stadiumReady||!fielderModels.length)return Promise.resolve();
+  window.playFieldingAnimation=function({bases=1,half=0}={}){
+    const activeFielders=fielderModels[half===0?1:0]||[];
+    if(!stadiumReady||!activeFielders.length)return Promise.resolve();
     const targets={1:[8,1,24],2:[12,2,7],3:[-8,3,-14],4:[0,10,-48]};
     const targetPoint=targets[bases]||targets[1];
     const start=performance.now(),duration=1850;
-    const originals=fielderModels.map(m=>m.position.clone());
+    const originals=activeFielders.map(m=>m.position.clone());
     const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.45});
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,14,12),ballMat);scene.add(ball);
     const destination=new THREE.Vector3(...targetPoint);
@@ -1309,7 +1321,7 @@ renderAll();
       function frame(now){
         const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
         ball.position.set(destination.x*ease,1.1+Math.sin(t*Math.PI)*3+destination.y*ease,destination.z*ease+36*(1-ease));
-        fielderModels.forEach((m,i)=>{
+        activeFielders.forEach((m,i)=>{
           const original=originals[i];
           if(i===0)return;
           const weight=i===1?.75:i===2?.65:.42;
@@ -1320,7 +1332,7 @@ renderAll();
         });
         if(t<1)requestAnimationFrame(frame);
         else{
-          fielderModels.forEach((m,i)=>{m.position.copy(originals[i]);});
+          activeFielders.forEach((m,i)=>{m.position.copy(originals[i]);});
           scene.remove(ball);ball.geometry.dispose();ballMat.dispose();resolve();
         }
       }
@@ -1334,7 +1346,8 @@ renderAll();
   window.playPitchAnimation=function({course='center',pitchType='fast'}={}){
     if(!stadiumReady||!scene||pitchAnimationBusy)return Promise.resolve();
     pitchAnimationBusy=true;
-    const arm=pitcherModel?.userData?.pitchArm;
+    const activePitcher=pitcherModel;
+    const arm=activePitcher?.userData?.pitchArm;
     const originalArm=arm?.rotation.z??.22;
     const start=performance.now();
     const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.48});
@@ -1350,7 +1363,7 @@ renderAll();
         const elapsed=now-start;
         const wind=Math.min(1,elapsed/220);
         if(arm)arm.rotation.z=originalArm-Math.sin(wind*Math.PI)*1.55;
-        if(pitcherModel)pitcherModel.rotation.x=-Math.sin(Math.min(1,elapsed/340)*Math.PI)*.10;
+        if(activePitcher)activePitcher.rotation.x=-Math.sin(Math.min(1,elapsed/340)*Math.PI)*.10;
         if(elapsed>=220){
           ball.visible=true;
           const t=Math.min(1,(elapsed-220)/(duration-220));
@@ -1364,7 +1377,7 @@ renderAll();
           requestAnimationFrame(frame);
         }else{
           if(arm)arm.rotation.z=originalArm;
-          if(pitcherModel)pitcherModel.rotation.x=0;
+          if(activePitcher)activePitcher.rotation.x=0;
           scene.remove(ball);ball.geometry.dispose();ballMat.dispose();
           pitchAnimationBusy=false;
           resolve();
