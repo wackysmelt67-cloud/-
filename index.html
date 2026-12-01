@@ -137,11 +137,25 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView.match-active #stadiumStage{overflow:hidden}
 .match-duel-bar{display:none}
 #matchView.match-active .match-duel-bar{display:flex;position:absolute;z-index:4;top:12px;left:50%;transform:translateX(-50%);width:min(86%,520px);justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;border-radius:12px;background:rgba(12,35,27,.88);color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);pointer-events:none}
+#matchView.match-playing.match-active .match-stadium-host{position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;background:#071b12;overflow:hidden}
+#matchView.match-playing.match-active #stadiumStage{width:100%;height:100dvh;min-height:100dvh;border-radius:0}
+#matchView.match-playing.match-active .match-duel-bar{top:max(12px,env(safe-area-inset-top));width:min(92%,560px)}
+.match-overlay-controls{display:none}
+#matchView.match-playing.match-active .match-overlay-controls{display:flex;position:absolute;z-index:7;top:max(12px,env(safe-area-inset-top));right:12px;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:42%}
+#matchView.match-playing.match-active .match-overlay-controls .auto-match-controls{display:flex;margin:0;gap:6px}
+#matchView.match-playing.match-active .match-overlay-controls button{font-size:.8rem;padding:8px 10px;box-shadow:0 2px 10px #0005}
+#matchView.match-playing.match-active .matchDecisionPanel{z-index:8}
+#matchView.match-playing.match-active #matchDecisionPanel{bottom:max(16px,env(safe-area-inset-bottom));width:min(92%,560px);max-height:min(42dvh,340px);overflow-y:auto}
 .match-duel-bar span{font-size:.9rem}.match-duel-bar small{width:100%;text-align:center;color:#d8eadf;font-size:.75rem}
 #matchView.match-active #matchDecisionPanel{max-height:43%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px 14px}
 #matchView.match-active #matchDecisionPanel button{position:sticky;bottom:0;max-width:100%}
 #matchView.match-active #stadiumStage .stadium-overlay{z-index:2}
-@media(max-width:600px){#matchView.match-active #stadiumStage{height:clamp(460px,68vh,620px);min-height:460px}#matchView.match-active #matchDecisionPanel{bottom:10px;padding:9px 10px;width:94%;max-height:40%}#matchView.match-active .match-duel-bar{top:8px;width:94%;gap:7px;padding:8px 9px}.match-duel-bar span{font-size:.82rem}}
+@media(max-width:600px){#matchView.match-active #stadiumStage{height:clamp(460px,68vh,620px);min-height:460px}#matchView.match-active #matchDecisionPanel{bottom:10px;padding:9px 10px;width:94%;max-height:40%}#matchView.match-active .match-duel-bar{top:8px;width:94%;gap:7px;padding:8px 9px}.match-duel-bar span{font-size:.82rem}
+#matchView.match-playing.match-active .match-duel-bar{top:max(8px,env(safe-area-inset-top));left:8px;transform:none;width:auto;max-width:62%;justify-content:flex-start}
+#matchView.match-playing.match-active .match-overlay-controls{top:max(8px,env(safe-area-inset-top));right:8px;max-width:36%;flex-direction:column;align-items:flex-end}
+#matchView.match-playing.match-active .match-overlay-controls .auto-match-controls{flex-direction:column;align-items:flex-end}
+#matchView.match-playing.match-active .match-overlay-controls button{font-size:.72rem;padding:7px 8px}
+#matchView.match-playing.match-active #matchDecisionPanel{bottom:max(8px,env(safe-area-inset-bottom));max-height:42dvh;width:94%}}
 
 #matchView .decision-panel h3{margin:0 0 6px;color:#815515}
 #matchView .decision-panel p{margin:4px 0 10px;font-size:.88rem}
@@ -281,11 +295,11 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <div class="field"><label for="matchInnings">試合イニング</label><select id="matchInnings"><option value="3">3イニング</option><option value="5">5イニング</option><option value="7">7イニング</option><option value="9" selected>9イニング</option></select></div>
         <div class="field"><label for="matchPitcher">自チームの投手</label><select id="matchPitcher"></select></div>
         <button id="matchStart" class="btn btn-primary">試合開始</button>
-        <button id="matchReset" class="btn btn-ghost">リセット</button>
+        <span id="matchResetHome"></span><button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
       <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
-      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div></div>
-      <div class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
+      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchOverlayControls" class="match-overlay-controls"></div></div>
+      <span id="matchAutoControlsHome"></span><div id="matchAutoControls" class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
       <div id="matchDecisionPanelHome"></div>
       <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3 id="matchDecisionTitle">重要場面：監督の指示</h3><p id="matchDecisionText">状況を確認して指示を選んでください。</p><button id="matchDecisionResume">指示を決定して試合再開</button></div>
     </div>
@@ -684,12 +698,26 @@ renderAll();
         <span>持ち球：${typeText}</span>
       </div>`;
   }
+  function enterMatchStageMode(){
+    const host=byId('matchStadiumHost'),overlay=byId('matchOverlayControls');
+    overlay.appendChild(byId('matchAutoControls'));
+    overlay.appendChild(byId('matchReset'));
+    byId('matchView').classList.add('match-playing');
+    requestAnimationFrame(()=>window.resizeStadium?.());
+  }
+  function leaveMatchStageMode(){
+    byId('matchView').classList.remove('match-playing');
+    byId('matchAutoControlsHome').after(byId('matchAutoControls'));
+    byId('matchResetHome').after(byId('matchReset'));
+    requestAnimationFrame(()=>window.resizeStadium?.());
+  }
   function initGame(){
     const team=roster();
     if(team.length!==6){byId('matchStatus').textContent='先に「チーム編成」で6人を選び、保存してください。';byId('matchStatus').className='match-status warn';return;}
     const cpu=cpuRoster();
     mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],teams:[team,cpu],pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false};
     mg.teams.forEach((t,side)=>t.forEach((s,i)=>{mg.stats[side][i]={ab:0,h:0,hr:0,rbi:0,outs:0,pitches:0};}));
+    enterMatchStageMode();
     byId('matchUserName').textContent=teamName();byId('matchCpuName').textContent='CPUチーム';
     byId('matchResult').classList.add('hidden');
     addLog('プレイボール！');
@@ -865,6 +893,7 @@ renderAll();
     render();
   }
   function showResult(){
+    leaveMatchStageMode();
     byId('matchResult').classList.remove('hidden');
     const winner=mg.scores[0]===mg.scores[1]?'引き分け':mg.scores[0]>mg.scores[1]?teamName():'CPUチーム';
     const lines=mg.teams[0].map((slot,i)=>{const p=player(slot.playerId),st=mg.stats[0][i];return `<tr><td>${escapeHtml(p.name)}</td><td>${st.ab}</td><td>${st.h}</td><td>${st.hr}</td><td>${st.rbi}</td></tr>`;}).join('');
@@ -872,7 +901,7 @@ renderAll();
     byId('matchStatus').textContent='試合終了。新しい試合を始める場合は「試合開始」を押してください。';
   }
   byId('matchStart').addEventListener('click',initGame);
-  byId('matchReset').addEventListener('click',()=>{stopAuto();mg=null;byId('matchResult').classList.add('hidden');byId('matchDecisionPanel').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchPause').disabled=true;byId('matchResume').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
+  byId('matchReset').addEventListener('click',()=>{stopAuto();mg=null;leaveMatchStageMode();byId('matchResult').classList.add('hidden');byId('matchDecisionPanel').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchPause').disabled=true;byId('matchResume').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
   byId('matchPause').addEventListener('click',()=>{if(!mg||mg.finished)return;stopAuto();mg.paused=true;mg.importantPause=false;byId('matchStatus').textContent='試合を一時停止中です。再開ボタンで続行できます。';byId('matchStatus').className='match-status warn';render();});
   byId('matchResume').addEventListener('click',startAuto);
   byId('matchDecisionResume').addEventListener('click',startAuto);
