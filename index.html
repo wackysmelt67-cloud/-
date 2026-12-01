@@ -244,6 +244,12 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
  #matchView.match-playing.match-active .match-lineups-toggle{left:8px;bottom:max(104px,calc(env(safe-area-inset-bottom) + 100px));font-size:.7rem;padding:6px 8px}
  #matchView.match-playing.match-active .match-lineups{left:8px;bottom:max(144px,calc(env(safe-area-inset-bottom) + 140px));width:min(180px,48vw);max-height:27dvh;font-size:.63rem}
 }
+
+/* HUDを画面中央・全幅に配置して球種情報の切れを防ぐ */
+#matchView.match-playing.match-active .match-pitch-hud{left:50%!important;right:auto!important;transform:translateX(-50%)!important;width:min(94%,560px)!important;max-width:none!important;box-sizing:border-box;font-size:clamp(.82rem,2.8vw,1rem)!important;padding:10px 13px!important;}
+#matchView.match-playing.match-active .match-pitch-hud strong{display:block;font-size:1.12em;}
+.stadium-controls button{font-weight:850;min-width:92px;padding:9px 12px;}
+.stadium-help{max-width:94%;white-space:normal;text-align:center;}
 </style>
 </head>
 <body>
@@ -317,16 +323,16 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <div class="stadium-toolbar">
         <button id="refreshStadium" class="btn btn-primary">編成を反映</button>
         <button id="toggleStadiumNames" class="btn btn-soft">選手名を非表示</button>
-        <button id="resetStadiumCamera" class="btn btn-ghost">視点を戻す</button>
-        <button id="topStadiumCamera" class="btn btn-ghost">上空から見る</button>
+        <button id="resetStadiumCamera" class="btn btn-ghost">捕手側視点</button>
+        <button id="topStadiumCamera" class="btn btn-ghost">上から見る</button>
       </div>
       <div id="stadiumStageHome"></div>
       <div id="stadiumStage" class="stadium-stage">
         <canvas id="stadiumCanvas" aria-label="3D野球場のプレビュー"></canvas>
         <div id="playCallBanner" class="play-call-banner" aria-live="polite"></div>
         <div id="stadiumOverlay" class="stadium-overlay">チーム：マイチーム<br>編成：0 / 6人</div>
-        <div class="stadium-controls"><button id="cameraHome">標準視点</button><button id="cameraHigh">高い視点</button><button id="zoomInStadium" aria-label="拡大">＋</button><button id="zoomOutStadium" aria-label="縮小">－</button></div>
-        <div class="stadium-help">1本指：視点回転　／　2本指：拡大・縮小</div>
+        <div class="stadium-controls"><button id="cameraHome">捕手側</button><button id="cameraHigh">上から</button></div>
+        <div class="stadium-help">捕手側／上から視点　・　1本指で視点回転</div>
         <div id="stadiumError" class="stadium-error hidden"><div><strong>3D球場を読み込めませんでした</strong><span id="stadiumErrorText">ネットワークまたはブラウザの設定を確認してください。</span></div></div>
       </div>
       <div class="stadium-legend">
@@ -1266,7 +1272,7 @@ renderAll();
       old.material?.map?.dispose();old.material?.dispose();
     }
     const tag=addTextSprite(text,0,0,0,4.7,.82,'#ffffff','#123c2a');
-    tag.position.set(0,2.85,0);tag.scale.set(5.2,1.05,1);
+    tag.position.set(0,3.05,0);tag.scale.set(6.8,1.42,1);
     tag.userData.isNameLabel=true;tag.visible=labelsVisible;
     model.add(tag);model.userData.nameTag=tag;model.userData.nameTagText=text;
   }
@@ -1532,14 +1538,24 @@ renderAll();
     const arm=activePitcher?.userData?.pitchArm;
     const originalArm=arm?.rotation.z??.22;
     const start=performance.now();
-    const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.48});
-    const ball=new THREE.Mesh(new THREE.SphereGeometry(.19,14,12),ballMat);
+    const ballMat=new THREE.MeshStandardMaterial({color:0xfff2b0,emissive:0xff8a00,emissiveIntensity:1.35,roughness:.28});
+    const ball=new THREE.Mesh(new THREE.SphereGeometry(.30,20,16),ballMat);
     ball.castShadow=true;
     ball.visible=false;
     scene.add(ball);
     const courseX={inside:-1.05,outside:1.05,center:0,high:0,low:0}[course]??0;
     const courseY={high:2.65,low:1.05,center:1.85,inside:1.85,outside:1.85}[course]??1.85;
     const duration=690;
+    const trailPoints=[];
+    for(let i=0;i<=28;i++){
+      const t=i/28,ease=1-Math.pow(1-t,2),x=courseX*ease,z=24+12*ease;
+      const y=2.15+(courseY-2.15)*ease+Math.sin(t*Math.PI)*(.7+(pitchType==='curve'?.65:pitchType==='fork'?.38:.12));
+      trailPoints.push(new THREE.Vector3(x,y,z));
+    }
+    const trailCurve=new THREE.CatmullRomCurve3(trailPoints);
+    const trail=new THREE.Mesh(new THREE.TubeGeometry(trailCurve,42,.075,8,false),new THREE.MeshBasicMaterial({color:0xff8a00,transparent:true,opacity:.92}));
+    const trailCore=new THREE.Mesh(new THREE.TubeGeometry(trailCurve,42,.025,6,false),new THREE.MeshBasicMaterial({color:0xfff6b0}));
+    trail.visible=false;trailCore.visible=false;scene.add(trail,trailCore);
     return new Promise(resolve=>{
       function frame(now){
         const elapsed=now-start;
@@ -1547,7 +1563,7 @@ renderAll();
         if(arm)arm.rotation.z=originalArm-Math.sin(wind*Math.PI)*1.55;
         if(activePitcher)activePitcher.rotation.x=-Math.sin(Math.min(1,elapsed/340)*Math.PI)*.10;
         if(elapsed>=220){
-          ball.visible=true;
+          ball.visible=true;trail.visible=true;trailCore.visible=true;
           const t=Math.min(1,(elapsed-220)/(duration-220));
           const ease=1-Math.pow(1-t,2);
           const x=courseX*ease;
@@ -1560,7 +1576,7 @@ renderAll();
         }else{
           if(arm)arm.rotation.z=originalArm;
           if(activePitcher)activePitcher.rotation.x=0;
-          scene.remove(ball);ball.geometry.dispose();ballMat.dispose();
+          scene.remove(ball,trail,trailCore);ball.geometry.dispose();ballMat.dispose();trail.geometry.dispose();trail.material.dispose();trailCore.geometry.dispose();trailCore.material.dispose();
           pitchAnimationBusy=false;
           resolve();
         }
@@ -1581,9 +1597,8 @@ renderAll();
   }
   function setCamera(mode){
     const mobile=isPortraitScreen();
-    if(mode==='top'){theta=0;phi=.22;distance=mobile?120:125;}
-    else if(mode==='high'){theta=.58;phi=.68;distance=mobile?118:112;}
-    else{theta=.60;phi=.98;distance=mobile?108:112;}
+    if(mode==='top'||mode==='high'){theta=0;phi=.10;distance=mobile?112:116;}
+    else{theta=0;phi=1.18;distance=mobile?82:86;}
     updateCamera();
   }
   function resize(){
@@ -1639,15 +1654,7 @@ renderAll();
     if(!stadiumReady||!activePointers.has(event.pointerId))return;
     const previous=activePointers.get(event.pointerId);
     activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
-    if(activePointers.size>=2){
-      const gap=pointerGap();
-      if(pinchStartGap>0&&gap>0){
-        const mobile=isPortraitScreen();
-        distance=Math.max(mobile?72:66,Math.min(mobile?170:155,pinchStartDistance*pinchStartGap/gap));
-        updateCamera();
-      }
-      return;
-    }
+    if(activePointers.size>=2)return;
     const dx=event.clientX-previous.x,dy=event.clientY-previous.y;
     lastX=event.clientX;lastY=event.clientY;
     theta-=dx*.006;phi=Math.max(.25,Math.min(1.42,phi+dy*.005));updateCamera();
@@ -1668,13 +1675,11 @@ renderAll();
     distance=Math.max(mobile?72:66,Math.min(mobile?170:155,distance+amount));
     updateCamera();
   }
-  canvas.addEventListener('wheel',event=>{if(!stadiumReady)return;event.preventDefault();zoomStadium(event.deltaY*.055);},{passive:false});
+  canvas.addEventListener('wheel',event=>{if(!stadiumReady)return;event.preventDefault();},{passive:false});
   document.getElementById('refreshStadium').addEventListener('click',()=>{window.refreshStadium();});
   document.getElementById('resetStadiumCamera').addEventListener('click',()=>setCamera('home'));
   document.getElementById('cameraHome').addEventListener('click',()=>setCamera('home'));
-  document.getElementById('cameraHigh').addEventListener('click',()=>setCamera('high'));
-  document.getElementById('zoomInStadium').addEventListener('click',()=>zoomStadium(-12));
-  document.getElementById('zoomOutStadium').addEventListener('click',()=>zoomStadium(12));
+  document.getElementById('cameraHigh').addEventListener('click',()=>setCamera('top'));
   document.getElementById('topStadiumCamera').addEventListener('click',()=>setCamera('top'));
   document.getElementById('toggleStadiumNames').addEventListener('click',event=>{
     labelsVisible=!labelsVisible;event.currentTarget.textContent=labelsVisible?'選手名を非表示':'選手名を表示';
