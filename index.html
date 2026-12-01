@@ -952,9 +952,12 @@ renderAll();
     group.scale.setScalar(empty?.86:1);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
-    const label=cpu?`CPU ${player.name}`:empty?'未配置':`${slotNumber}番 ${player.name}`;
-    const tag=addTextSprite(label,position[0],3.25,position[2],4.7,.82,empty?'#e5ede7':'#ffffff',cpu?'#4b5c54':'#123c2a');
-    tag.visible=labelsVisible;
+    // CPU選手には名前札を表示しない（打撃時の視界を確保）。
+    if(!cpu){
+      const label=empty?'未配置':`${slotNumber}番 ${player.name}`;
+      const tag=addTextSprite(label,position[0],3.25,position[2],4.7,.82,empty?'#e5ede7':'#ffffff','#123c2a');
+      tag.visible=labelsVisible;
+    }
     return group;
   }
 
