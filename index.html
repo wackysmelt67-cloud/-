@@ -913,8 +913,13 @@ renderAll();
     tex.colorSpace=THREE.SRGBColorSpace;
     tex.anisotropy=renderer?.capabilities?.getMaxAnisotropy?.()||1;
     const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));
-    // 名札は以前より大きくし、選手の頭より少し高い位置に表示する。
-    if(isPlayerLabel){width=8.2;height=1.9;y+=.65;}
+    // スマホは球場全体を映すためカメラが遠くなるので、選手名札を大きくする。
+    if(isPlayerLabel){
+      const mobile=window.matchMedia('(max-width: 650px)').matches;
+      width=mobile?12.5:8.2;
+      height=mobile?2.9:1.9;
+      y+=mobile?.9:.65;
+    }
     sprite.position.set(x,y,z);
     sprite.scale.set(width,height,1);
     sprite.renderOrder=100;
