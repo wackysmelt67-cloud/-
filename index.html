@@ -812,7 +812,7 @@ renderAll();
     const team=roster();
     if(team.length!==6){byId('matchStatus').textContent='先に「チーム編成」で6人を選び、保存してください。';byId('matchStatus').className='match-status warn';return;}
     const cpu=cpuRoster();
-    mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],teams:[team,cpu],pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false};
+    mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],inningStartBatIndex:[0,0],teams:[team,cpu],pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false};
     mg.teams.forEach((t,side)=>t.forEach((s,i)=>{mg.stats[side][i]={ab:0,h:0,hr:0,rbi:0,outs:0,pitches:0};}));
     enterMatchStageMode();
     byId('matchUserName').textContent=teamName();byId('matchCpuName').textContent='CPUチーム';
@@ -907,6 +907,7 @@ renderAll();
         return;
       }
       mg.half=1;
+      mg.inningStartBatIndex[1]=mg.batIndex[1];
       mg.bases=mg.extra?[5,4,null]:[null,null,null];
       addLog(mg.extra?`${mg.inning}回裏、タイブレーク（無死一・二塁）でCPUの攻撃です。`:`${mg.inning}回裏、CPUの攻撃です。`);
       return;
@@ -919,6 +920,7 @@ renderAll();
     }
     mg.inning++;
     mg.half=0;
+    mg.inningStartBatIndex[0]=mg.batIndex[0];
     if(mg.inning>mg.max){
       mg.extra=true;mg.bases=[5,4,null];
       addLog(`${mg.inning}回表、タイブレーク開始（無死一・二塁）。`);
@@ -1004,10 +1006,25 @@ renderAll();
         const oldBases=mg.bases.slice();
         const runs=advanceHit(bases,side,batterIdx);
         const direction=Math.floor(Math.random()*6);await (window.playFieldingAnimation?.({bases,half:side,kind:'hit',direction})||Promise.resolve());
-        if(bases===4){showPlayCall(`ホームラン！ ${batter.name}`,'home-run');addLog(`${batter.name}：ホームラン！${runs?` ${runs}点！`:''}`);}
-        else showPlayCall(bases===3?'スリーベース！':bases===2?'ツーベース！':'ヒット！');
+        const hitName=['','ヒット','ツーベース','スリーベース','ホームラン'][bases];
+        const basesLoaded=oldBases.every(r=>r!==null&&r!==undefined);
+        const leadoff=batterIdx===mg.inningStartBatIndex[side]&&mg.outs===0&&oldBases.every(r=>r===null||r===undefined);
+        let resultLabel='';
+        if(bases===4){
+          resultLabel=basesLoaded?'満塁ホームラン！':leadoff?'先頭打者ホームラン！':runs>=3?'3ランホームラン！':runs===2?'2ランホームラン！':'ホームラン！';
+          showPlayCall(`${resultLabel} ${batter.name}`,'home-run');
+        }else if(runs>=2){
+          resultLabel=runs===2?'タイムリーツーラン！':runs===3?'タイムリースリーラン！':`${runs}点タイムリー！`;
+          showPlayCall(`${resultLabel} ${hitName}！`);
+        }else if(runs===1){
+          resultLabel=`タイムリー${hitName}！`;
+          showPlayCall(resultLabel);
+        }else{
+          resultLabel=`${hitName}！`;
+          showPlayCall(resultLabel);
+        }
         await (window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve());
-        if(bases!==4)addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
+        addLog(`${batter.name}：${resultLabel}${runs?`（${runs}点）`:''}`);
         nextBatter(side);finishAtBat();
       }else if(roll<contact*.68+.22){
         mg.strikes=Math.min(2,mg.strikes+1);showPlayCall('ファウル！');addLog('ファウル。');
