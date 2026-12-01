@@ -404,6 +404,16 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <button id="matchStart" class="btn btn-primary">試合開始</button>
         <span id="matchResetHome"></span><button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
+      <div class="online-lobby">
+        <strong>オンライン対戦（友達と対戦）</strong>
+        <div class="online-lobby-row">
+          <button id="onlineCreateRoom" class="btn btn-primary" type="button">ルームを作成</button>
+          <input id="onlineRoomCode" maxlength="6" autocomplete="off" placeholder="6文字のルームコード" aria-label="ルームコード">
+          <button id="onlineJoinRoom" class="btn btn-ghost" type="button">コードで参加</button>
+          <button id="onlineLeaveRoom" class="btn btn-ghost" type="button" disabled>退出</button>
+        </div>
+        <div id="onlineRoomStatus" class="online-room-status">オンライン対戦を始めるには、ルームを作成するか友達のコードで参加してください。</div>
+      </div>
       <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
       <div id="matchStadiumHost" class="match-stadium-host"><div id="matchScoreboard" class="match-scoreboard">0－0　1回表</div><button id="matchLineupsToggle" class="match-lineups-toggle" type="button" onclick="document.getElementById('matchLineups').classList.toggle('lineups-open')">打順を見る</button><div id="matchLineups" class="match-lineups"></div><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls" class="match-overlay-controls"></div></div>
       <span id="matchAutoControlsHome"></span><div id="matchAutoControls" class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
@@ -752,7 +762,8 @@ renderAll();
   const modes={normal:{label:'通常',contact:0,power:0,patience:0},contact:{label:'ミート重視',contact:15,power:-7,patience:0},power:{label:'強振',contact:-13,power:18,patience:-3},patient:{label:'慎重',contact:-3,power:-4,patience:15},aggressive:{label:'積極',contact:4,power:3,patience:-10}};
   function roster(){return window.yosephCurrentTeam?.()||[];}
   function player(id){return window.yosephGetPlayer?.(id)||{id:'cpu',name:'CPU',stats:{contact:55,power:55,eye:55,clutch:50,speed:50,defense:50,arm:50,pitchSpeed:120,control:55,breaking:50}};}
-  function teamName(){return byId('teamName')?.value?.trim()||'マイチーム';}
+  function teamName(){return (online.mode==='host'||online.mode==='guest')?(online.hostName||online.roomData?.hostName||'ホストチーム'):(byId('teamName')?.value?.trim()||'マイチーム');}
+  function localTeamName(){return byId('teamName')?.value?.trim()||'マイチーム';}
   function stat(p,k,def=50){return Number(p?.stats?.[k]??def);}
   function clamp(n,a,b){return Math.max(a,Math.min(b,n));}
   function cpuRoster(){
@@ -833,11 +844,18 @@ renderAll();
   function initGame(){
     const team=roster();
     if(team.length!==6){byId('matchStatus').textContent='先に「チーム編成」で6人を選び、保存してください。';byId('matchStatus').className='match-status warn';return;}
-    const cpu=cpuRoster();
-    mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],inningStartBatIndex:[0,0],teams:[team,cpu],pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false};
+    if(online.mode==='guest'){byId('matchStatus').textContent='ゲスト側はホストが試合を開始するまで待ってください。';return;}
+    let opponent=cpuRoster(),namesForMatch=[localTeamName(),'CPUチーム'];
+    if(online.mode==='host'){
+      if(!online.roomData?.guestTeam||!online.roomData?.guestUid){byId('matchStatus').textContent='友達がルームに参加するまで待ってください。';byId('matchStatus').className='match-status warn';return;}
+      opponent=online.roomData.guestTeam;
+      namesForMatch=[online.roomData.hostName||localTeamName(),online.roomData.guestName||'ゲストチーム'];
+    }
+    mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],inningStartBatIndex:[0,0],teams:[team,opponent],teamNames:namesForMatch,pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false,online:online.mode==='host'};
     mg.teams.forEach((t,side)=>t.forEach((s,i)=>{mg.stats[side][i]={ab:0,h:0,hr:0,rbi:0,outs:0,pitches:0};}));
     enterMatchStageMode();
-    byId('matchUserName').textContent=teamName();byId('matchCpuName').textContent='CPUチーム';
+    byId('matchUserName').textContent=namesForMatch[0];byId('matchCpuName').textContent=namesForMatch[1];
+    if(online.mode==='host'&&online.roomRef)online.roomRef.update({status:'playing'}).catch(e=>onlineStatus('試合開始の同期に失敗：'+e.message));
     byId('matchResult').classList.add('hidden');
     addLog('プレイボール！');
     byId('matchStatus').textContent='試合は自動進行中です。重要場面では自動停止します。';byId('matchStatus').className='match-status';
@@ -855,9 +873,10 @@ renderAll();
   function render(){
     if(!mg)return;
     byId('matchUserScore').textContent=mg.scores[0];byId('matchCpuScore').textContent=mg.scores[1];
-    byId('matchScoreboard').textContent=teamName()+' '+mg.scores[0]+'－'+mg.scores[1]+' CPU　｜　'+mg.inning+'回'+(mg.half?'裏':'表')+(mg.finished?'・試合終了':'');
-    byId('matchLineups').innerHTML=mg.teams.map((roster,side)=>{const active=mg.batIndex[side]%roster.length;return '<div class="match-lineup-side"><strong>'+(side===0?escapeHtml(teamName()):'CPUチーム')+(side===mg.half?'【攻撃中】':'【守備中】')+'</strong>'+roster.map((slot,i)=>'<div class="'+(i===active?'active':'')+'">'+(i+1)+'番 '+escapeHtml(player(slot.playerId)?.name||'選手')+(i===active?(side===mg.half?' ◀ 打席':' ◀ 次打者'):'')+'</div>').join('')+'</div>';}).join('');
-    byId('matchTitle').textContent=mg.finished?'試合終了':`${mg.inning}回${mg.half?'裏':'表'}：${mg.half?'CPU攻撃・自チーム守備':'自チーム攻撃・CPU守備'}`;
+    const namesForMatch=mg.teamNames||[teamName(),'CPUチーム'];
+    byId('matchScoreboard').textContent=namesForMatch[0]+' '+mg.scores[0]+'－'+mg.scores[1]+' '+namesForMatch[1]+'　｜　'+mg.inning+'回'+(mg.half?'裏':'表')+(mg.finished?'・試合終了':'');
+    byId('matchLineups').innerHTML=mg.teams.map((roster,side)=>{const active=mg.batIndex[side]%roster.length;return '<div class="match-lineup-side"><strong>'+escapeHtml(namesForMatch[side]||'チーム')+(side===mg.half?'【攻撃中】':'【守備中】')+'</strong>'+roster.map((slot,i)=>'<div class="'+(i===active?'active':'')+'">'+(i+1)+'番 '+escapeHtml(player(slot.playerId)?.name||'選手')+(i===active?(side===mg.half?' ◀ 打席':' ◀ 次打者'):'')+'</div>').join('')+'</div>';}).join('');
+    byId('matchTitle').textContent=mg.finished?'試合終了':mg.inning+'回'+(mg.half?'裏':'表')+'：'+(mg.half?escapeHtml(namesForMatch[1])+'攻撃・'+escapeHtml(namesForMatch[0])+'投手':escapeHtml(namesForMatch[0])+'攻撃・'+escapeHtml(namesForMatch[1])+'投手');
     byId('matchCount').textContent=`${mg.outs}アウト / ${mg.balls}ボール ${mg.strikes}ストライク`;
     byId('matchBases').innerHTML=[1,2,0].map(i=>`<div class="base-cell">${['一塁','二塁','三塁'][i]} ${mg.bases[i]?'●':'◇'}</div>`).join('');
     const occupied=mg.bases.map((runner,i)=>runner!==null&&runner!==undefined?['一塁','二塁','三塁'][i]:null).filter(Boolean);
@@ -872,8 +891,9 @@ renderAll();
     byId('matchBatterName').textContent=batter?.p?.name||'---';
     const runnerNames=mg.bases.map(r=>r===null||r===undefined?'':(player(mg.teams[mg.half][r]?.playerId)?.name||'走者'));
     window.updateMatchSceneNames?.({batter:batter?.p?.name||'打者',pitcher:pitcher?.name||'投手',runners:runnerNames});
-    byId('matchDuelSide').textContent=mg.half===0?'自チーム攻撃・CPU投手':'CPU攻撃・自チーム投手';
+    byId('matchDuelSide').textContent=mg.half===0?escapeHtml(namesForMatch[0])+'攻撃・'+escapeHtml(namesForMatch[1])+'投手':escapeHtml(namesForMatch[1])+'攻撃・'+escapeHtml(namesForMatch[0])+'投手';
     renderPitcherAbility();
+    if(online.mode==='host'&&online.roomRef&&mg)online.roomRef.child('state').set({mg:mg,updatedAt:Date.now()}).catch(e=>onlineStatus('試合同期エラー：'+e.message));
     if(mg.finished){stopAuto();showResult();}
   }
   function scoreRun(side,batterIdx){
@@ -974,7 +994,7 @@ renderAll();
     pitch();
   }
   function startAuto(){
-    if(!mg||mg.finished)return;
+    if(!mg||mg.finished||online.mode==='guest')return;
     stopAuto();mg.paused=false;mg.importantPause=false;
     byId('matchStatus').textContent='試合は自動進行中です。重要場面では自動停止します。';
     byId('matchStatus').className='match-status';
@@ -1065,7 +1085,8 @@ renderAll();
   function showResult(){
     leaveMatchStageMode();
     byId('matchResult').classList.remove('hidden');
-    const winner=mg.scores[0]===mg.scores[1]?'引き分け':mg.scores[0]>mg.scores[1]?teamName():'CPUチーム';
+    const resultNames=mg.teamNames||[teamName(),'CPUチーム'];
+    const winner=mg.scores[0]===mg.scores[1]?'引き分け':mg.scores[0]>mg.scores[1]?resultNames[0]:resultNames[1];
     const lines=mg.teams[0].map((slot,i)=>{const p=player(slot.playerId),st=mg.stats[0][i];return `<tr><td>${escapeHtml(p.name)}</td><td>${st.ab}</td><td>${st.h}</td><td>${st.hr}</td><td>${st.rbi}</td></tr>`;}).join('');
     byId('matchResultText').innerHTML=`<p><strong>${escapeHtml(winner)}の${winner==='引き分け'?'': '勝ち！'}</strong>　${mg.scores[0]} - ${mg.scores[1]}</p><h3>自チーム打撃成績</h3><div class="match-table"><table><thead><tr><th>選手</th><th>打数</th><th>安打</th><th>本塁打</th><th>打点</th></tr></thead><tbody>${lines}</tbody></table></div><p class="note">この段階では試合履歴・MVP・オンライン対戦・全体ランキングはまだ接続していません。</p>`;
     byId('matchStatus').textContent='試合終了。新しい試合を始める場合は「試合開始」を押してください。';
@@ -1081,6 +1102,8 @@ renderAll();
     byId('onlineJoinRoom').disabled=active;
     byId('onlineLeaveRoom').disabled=!active;
     byId('matchStart').disabled=online.mode==='guest'||(online.mode==='host'&&!online.roomData?.guestTeam);
+    const guest=online.mode==='guest';
+    ['matchPause','matchResume','matchNextPitch','matchPitchType','matchPitchCourse','matchBatMode','matchPitcher','matchDecisionResume'].forEach(id=>{const el=byId(id);if(el)el.disabled=guest;});
   }
   function detachOnlineListener(){
     if(online.roomRef&&onlineListener)online.roomRef.off('value',onlineListener);
@@ -1199,10 +1222,10 @@ renderAll();
 
   byId('matchStart').addEventListener('click',initGame);
   byId('matchReset').addEventListener('click',()=>{stopAuto();mg=null;leaveMatchStageMode();byId('matchResult').classList.add('hidden');byId('matchDecisionPanel').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchPause').disabled=true;byId('matchResume').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
-  byId('matchPause').addEventListener('click',()=>{if(!mg||mg.finished)return;stopAuto();mg.paused=true;mg.importantPause=false;byId('matchStatus').textContent='試合を一時停止中です。再開ボタンで続行できます。';byId('matchStatus').className='match-status warn';render();});
+  byId('matchPause').addEventListener('click',()=>{if(!mg||mg.finished||online.mode==='guest')return;stopAuto();mg.paused=true;mg.importantPause=false;byId('matchStatus').textContent='試合を一時停止中です。再開ボタンで続行できます。';byId('matchStatus').className='match-status warn';render();});
   byId('matchResume').addEventListener('click',startAuto);
   byId('matchDecisionResume').addEventListener('click',startAuto);
-  byId('matchNextPitch').addEventListener('click',()=>{if(!mg||!mg.paused)return;mg.paused=false;mg.importantPause=false;byId('matchDecisionPanel').classList.add('hidden');pitch();if(mg&&!mg.finished)startAuto();});
+  byId('matchNextPitch').addEventListener('click',()=>{if(!mg||!mg.paused||online.mode==='guest')return;mg.paused=false;mg.importantPause=false;byId('matchDecisionPanel').classList.add('hidden');pitch();if(mg&&!mg.finished)startAuto();});
   byId('matchPitcher').addEventListener('change',()=>{if(mg){mg.pitcherIndex=Number(byId('matchPitcher').value||0);if(mg.half===1)addLog(`投手交代：${currentPitcher()?.name||'新投手'}`);render();}else renderPitcherAbility();});
   byId('matchPitchType').addEventListener('change',renderPitcherAbility);
   byId('matchPitchCourse').addEventListener('change',renderPitcherAbility);
