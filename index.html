@@ -94,6 +94,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 .play-call-banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .play-call-banner.home-run{background:rgba(171,44,27,.94);border-color:#ffe5a6}
 .play-call-banner.fine-play{background:rgba(20,76,132,.94);border-color:#d8efff}
+.play-call-banner.called-strike{background:rgba(28,55,92,.96);border-color:#c9e1ff}
 .stadium-overlay{position:absolute;left:12px;top:12px;padding:9px 12px;background:rgba(12,35,24,.78);color:white;border:1px solid rgba(255,255,255,.18);border-radius:11px;font-size:.82rem;pointer-events:none;backdrop-filter:blur(5px)}
 .stadium-controls{position:absolute;right:12px;top:12px;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end;max-width:55%}
 .stadium-controls button{border:1px solid rgba(255,255,255,.25);background:rgba(12,35,24,.82);color:#fff;border-radius:9px;padding:8px 10px;font-size:.78rem;font-weight:750}
@@ -786,7 +787,8 @@ renderAll();
       const selected=types.find(t=>t.id===sel?.value);
       const selectedText=sel?.value==='fast'?'ストレート':selected?.name||'未選択';
       const course=byId('matchPitchCourse')?.selectedOptions?.[0]?.textContent||'真ん中';
-      hud.innerHTML=`<b>投手：${escapeHtml(p.name)}</b>　球速 ${velocity} km/h<br>持ち球：${typeText}<br>選択中：${escapeHtml(selectedText)} ／ コース：${escapeHtml(course)}`;
+      const last=mg?.lastPitch;
+      hud.innerHTML=`<b>投手：${escapeHtml(p.name)}</b>　基準球速 ${velocity} km/h<br>持ち球：${typeText}<br>選択中：${escapeHtml(selectedText)} ／ コース：${escapeHtml(course)}${last?`<br><strong>直近の投球：${escapeHtml(last.pitcherName)}／${escapeHtml(last.pitchName)} ${last.speed} km/h</strong>`:''}`;
     }
   }
   function enterMatchStageMode(){
@@ -961,7 +963,14 @@ renderAll();
     const side=mg.half,{idx:batterIdx,p:batter}=currentBatter(side),pitcher=currentPitcher();
     const mode=modes[byId('matchBatMode').value]||modes.normal;
     const pitchType=byId('matchPitchType').value,course=byId('matchPitchCourse').value;
-    // 3D演出：投手の腕振りとボールの軌道を再生（試合結果の判定ロジックは変更しない）。
+    const selectedPitch=(pitcher.pitchTypes||[]).find(t=>t.id===pitchType);
+    const pitchNames={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク'};
+    const pitchName=pitchType==='fast'?'ストレート':(selectedPitch?.name||pitchNames[pitchType]||'変化球');
+    const speedOffset={fast:0,curve:-12,slider:-7,fork:-10,sweeper:-7,shoot:-4,cut:-5,changeup:-16}[pitchType]??-6;
+    const actualSpeed=Math.max(80,Math.round(stat(pitcher,'pitchSpeed',120)+speedOffset+(Math.random()*3-1)));
+    mg.lastPitch={pitcherName:pitcher.name,pitchName,speed:actualSpeed};
+    // 3D演出：投球と同時に直近の球種・球速を表示する。
+    renderPitcherAbility();
     await (window.playPitchAnimation?.({course,pitchType})||Promise.resolve());
     if(!mg||mg.finished)return;
     const pitchSide=1-side;
@@ -972,7 +981,7 @@ renderAll();
     const swings=Math.random()<swingChance;
     if(swings)await (window.playBatterSwing?.()||Promise.resolve());
     if(!inZone&&!swings){mg.balls++;showPlayCall('ボール！');addLog('ボール。');}
-    else if(inZone&&!swings){mg.strikes++;showPlayCall('見逃しストライク！');addLog('見逃しストライク。');await new Promise(resolve=>setTimeout(resolve,850));}
+    else if(inZone&&!swings){mg.strikes++;showPlayCall('見逃しストライク！','called-strike');addLog(`${batter.name}：見逃しストライク。`);await new Promise(resolve=>setTimeout(resolve,1500));}
     else if(!inZone&&swings){mg.strikes++;showPlayCall('空振り！');addLog('ボール球に手を出した！');}
     else{
       const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
@@ -995,14 +1004,14 @@ renderAll();
         const oldBases=mg.bases.slice();
         const runs=advanceHit(bases,side,batterIdx);
         const direction=Math.floor(Math.random()*6);await (window.playFieldingAnimation?.({bases,half:side,kind:'hit',direction})||Promise.resolve());
-        if(bases===4){showPlayCall('ホームラン！','home-run');addLog(`${batter.name}：ホームラン！${runs?` ${runs}点！`:''}`);}
+        if(bases===4){showPlayCall(`ホームラン！ ${batter.name}`,'home-run');addLog(`${batter.name}：ホームラン！${runs?` ${runs}点！`:''}`);}
         else showPlayCall(bases===3?'スリーベース！':bases===2?'ツーベース！':'ヒット！');
         await (window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve());
         if(bases!==4)addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
         nextBatter(side);finishAtBat();
       }else if(roll<contact*.68+.22){
         mg.strikes=Math.min(2,mg.strikes+1);showPlayCall('ファウル！');addLog('ファウル。');
-      }else{const direction=Math.floor(Math.random()*6),fine=Math.random()<.22;await (window.playFieldingAnimation?.({bases:1,half:side,kind:'out',direction})||Promise.resolve());showPlayCall(fine?'ファインプレー！':'アウト！',fine?'fine-play':'');mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
+      }else{const direction=Math.floor(Math.random()*6),fine=Math.random()<.22;const fielderName=await (window.playFieldingAnimation?.({bases:1,half:side,kind:'out',direction})||Promise.resolve('守備選手'));showPlayCall(fine?`ファインプレー！ ${fielderName||'守備選手'}`:'アウト！',fine?'fine-play':'');mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！${fine?`（${fielderName||'守備選手'}のファインプレー）`:''}`);}
     }
     if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;showPlayCall('三振！');makeOut(side,batterIdx,`${batter.name}：三振！`);}
     else if(mg.balls>=4){showPlayCall('フォアボール！');walkBatter(side,batterIdx);nextBatter(side);}
@@ -1489,7 +1498,7 @@ renderAll();
           if(arms?.left&&leftHome)arms.left.rotation.copy(leftHome);
           if(arms?.right&&rightHome)arms.right.rotation.copy(rightHome);
           if(torso&&torsoHome)torso.rotation.copy(torsoHome);
-          scene.remove(ball);ball.geometry.dispose();ballMat.dispose();resolve();
+          scene.remove(ball);ball.geometry.dispose();ballMat.dispose();resolve(model.userData.nameTagText||'守備選手');
         }
       }
       requestAnimationFrame(frame);
