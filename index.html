@@ -195,9 +195,9 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 
   <nav class="nav" aria-label="メインメニュー">
     <button class="active" data-view="teamView">チーム編成</button>
+    <button data-view="matchView">試合</button>
     <button data-view="playersView">選手名鑑</button>
     <button data-view="guideView">ルール・仕様</button>
-    <button data-view="matchView">試合</button>
   </nav>
 
   <section id="teamView">
@@ -316,7 +316,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <span id="matchResetHome"></span><button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
       <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
-      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls class="match-overlay-controls"></div></div>
+      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls" class="match-overlay-controls"></div></div>
       <span id="matchAutoControlsHome"></span><div id="matchAutoControls" class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
       <div id="matchDecisionPanelHome"></div>
       <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3 id="matchDecisionTitle">重要場面：監督の指示</h3><p id="matchDecisionText">状況を確認して指示を選んでください。</p><button id="matchDecisionResume">指示を決定して試合再開</button></div>
@@ -330,7 +330,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       </div>
       <div id="matchBases" class="match-bases"><div class="base-cell">二塁 ◇</div><div class="base-cell">三塁 ◇</div><div class="base-cell">一塁 ◇</div></div>
       <div id="pitcherAbilityPanel" class="pitcher-ability-panel" aria-live="polite"></div>
-      <span id="matchTacticsHome"></span><span id="matchPitcherHome"></span><div id="matchTacticsControls class="match-flex match-tactics-controls">
+      <span id="matchTacticsHome"></span><span id="matchPitcherHome"></span><div id="matchTacticsControls" class="match-flex match-tactics-controls">
         <div class="field"><label for="matchBatMode">打撃指示（自チーム攻撃時）</label><select id="matchBatMode"><option value="normal">通常</option><option value="contact">ミート重視</option><option value="power">強振</option><option value="patient">慎重</option><option value="aggressive">積極</option></select></div>
         <div class="field"><label for="matchPitchType">球種（自チーム守備時）</label><select id="matchPitchType"><option value="fast">ストレート</option><option value="curve">カーブ</option><option value="slider">スライダー</option><option value="fork">フォーク</option></select></div>
         <div class="field"><label for="matchPitchCourse">投球コース</label><select id="matchPitchCourse"><option value="center">真ん中</option><option value="high">高め</option><option value="low">低め</option><option value="inside">内角</option><option value="outside">外角</option></select></div>
