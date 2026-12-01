@@ -125,6 +125,13 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView .match-status.warn{background:#fff5e6;color:#815515}
 #matchView .match-table{overflow-x:auto}#matchView table{min-width:460px}
 
+
+#matchView .auto-match-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+#matchView .auto-match-controls button{border:0;border-radius:10px;padding:10px 14px;font-weight:800}
+#matchView .decision-panel{border:2px solid #c28a25;background:#fff8e9;border-radius:14px;padding:14px;margin:12px 0}
+#matchView .decision-panel h3{margin:0 0 6px;color:#815515}
+#matchView .decision-panel p{margin:4px 0 10px;font-size:.88rem}
+#matchView .decision-panel button{border:0;border-radius:10px;padding:10px 14px;background:#176b3a;color:white;font-weight:800}
 </style>
 </head>
 <body>
@@ -263,6 +270,8 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
       <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
+      <div class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
+      <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3>重要場面：監督の指示</h3><p id="matchDecisionText">得点圏に走者がいます。打撃・投球の指示を確認してください。</p><button id="matchDecisionResume">指示を決定して試合再開</button></div>
     </div>
     <div class="panel">
       <h2 id="matchTitle">試合開始前</h2>
@@ -278,8 +287,8 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <div class="field"><label for="matchPitchType">球種（自チーム守備時）</label><select id="matchPitchType"><option value="fast">ストレート</option><option value="curve">カーブ</option><option value="slider">スライダー</option><option value="fork">フォーク</option></select></div>
         <div class="field"><label for="matchPitchCourse">投球コース</label><select id="matchPitchCourse"><option value="center">真ん中</option><option value="high">高め</option><option value="low">低め</option><option value="inside">内角</option><option value="outside">外角</option></select></div>
       </div>
-      <div class="match-actions"><button id="matchNextPitch" disabled>次の1球</button></div>
-      <p class="note">自チームが攻撃する回は打撃指示、自チームが守備する回は球種とコースを選んで「次の1球」を押します。打順・選手能力は保存済みのチーム編成を参照します。</p>
+      <div class="match-actions"><button id="matchNextPitch" disabled>次の1球（手動）</button></div>
+      <p class="note">試合は自動進行します。二塁・三塁に走者がいる重要場面では自動停止し、指示を選んで再開できます。「試合を一時停止」で任意のタイミングでも止められます。現在の3D球場は守備配置プレビューで、試合中の選手の3D動作は今後の実装項目です。</p>
     </div>
     <div class="panel"><h2>試合経過</h2><div id="matchLog" class="match-log">試合開始を押してください。</div></div>
     <div class="panel hidden" id="matchResult"><h2>試合結果</h2><div id="matchResultText"></div></div>
@@ -587,6 +596,8 @@ renderAll();
   const byId=id=>document.getElementById(id);
   const $match=byId;
   let mg=null;
+  let autoTimer=null;
+  const AUTO_DELAY=900;
   const names={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク',cut:'カットボール',shoot:'シュート',changeup:'チェンジアップ',knuckleCurve:'ナックルカーブ'};
   const modes={normal:{label:'通常',contact:0,power:0,patience:0},contact:{label:'ミート重視',contact:15,power:-7,patience:0},power:{label:'強振',contact:-13,power:18,patience:-3},patient:{label:'慎重',contact:-3,power:-4,patience:15},aggressive:{label:'積極',contact:4,power:3,patience:-10}};
   function roster(){return window.yosephCurrentTeam?.()||[];}
@@ -653,8 +664,8 @@ renderAll();
     byId('matchUserName').textContent=teamName();byId('matchCpuName').textContent='CPUチーム';
     byId('matchResult').classList.add('hidden');
     addLog('プレイボール！');
-    byId('matchStatus').textContent='試合中：攻撃・守備の指示を選んで「次の1球」を押してください。';byId('matchStatus').className='match-status';
-    render();
+    byId('matchStatus').textContent='試合は自動進行中です。重要場面では自動停止します。';byId('matchStatus').className='match-status';
+    render();startAuto();
   }
   function addLog(msg){if(!mg)return;mg.logs.unshift(msg);mg.logs=mg.logs.slice(0,35);byId('matchLog').innerHTML=mg.logs.map(x=>`<div>${escapeHtml(x)}</div>`).join('');}
   function currentBatter(side=mg.half){const idx=mg.batIndex[side]%6;return {idx,p:player(mg.teams[side][idx].playerId)};}
@@ -665,9 +676,12 @@ renderAll();
     byId('matchTitle').textContent=mg.finished?'試合終了':`${mg.inning}回${mg.half?'裏':'表'}：${mg.half?'CPU攻撃・自チーム守備':'自チーム攻撃・CPU守備'}`;
     byId('matchCount').textContent=`${mg.outs}アウト / ${mg.balls}ボール ${mg.strikes}ストライク`;
     byId('matchBases').innerHTML=[1,2,0].map(i=>`<div class="base-cell">${['一塁','二塁','三塁'][i]} ${mg.bases[i]?'●':'◇'}</div>`).join('');
-    byId('matchNextPitch').disabled=mg.finished;
+    byId('matchNextPitch').disabled=mg.finished||!mg.paused;
+    byId('matchPause').disabled=mg.finished||mg.paused;
+    byId('matchResume').disabled=mg.finished||!mg.paused;
+    byId('matchDecisionPanel').classList.toggle('hidden',!mg.paused||!mg.importantPause);
     renderPitcherAbility();
-    if(mg.finished)showResult();
+    if(mg.finished){stopAuto();showResult();}
   }
   function scoreRun(side,batterIdx){
     mg.scores[side]++;
@@ -743,8 +757,32 @@ renderAll();
     }
   }
   function makeOut(side,batterIdx,reason){mg.outs++;mg.stats[side][batterIdx].outs++;addLog(reason);nextBatter(side);finishAtBat();if(mg.outs>=3)endHalf();}
-  function pitch(){
+  function hasScoringThreat(){return !!(mg&&(mg.bases[1]!==null&&mg.bases[1]!==undefined||mg.bases[2]!==null&&mg.bases[2]!==undefined));}
+  function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;}}
+  function pauseForDecision(){
     if(!mg||mg.finished)return;
+    stopAuto();mg.paused=true;mg.importantPause=true;
+    const side=mg.half===0?'自チームの攻撃':'自チームの守備';
+    byId('matchDecisionText').textContent=side+'の重要場面です。打撃指示、球種、投球コースなどを確認して再開してください。';
+    byId('matchStatus').textContent='重要場面のため試合を一時停止中です。指示を選んで再開してください。';
+    byId('matchStatus').className='match-status warn';render();
+  }
+  function autoStep(){
+    if(!mg||mg.finished||mg.paused)return;
+    const key=mg.inning+'-'+mg.half+'-'+mg.batIndex[mg.half];
+    if(hasScoringThreat()&&mg.lastDecisionKey!==key){mg.lastDecisionKey=key;pauseForDecision();return;}
+    pitch();
+  }
+  function startAuto(){
+    if(!mg||mg.finished)return;
+    stopAuto();mg.paused=false;mg.importantPause=false;
+    byId('matchStatus').textContent='試合は自動進行中です。重要場面では自動停止します。';
+    byId('matchStatus').className='match-status';
+    byId('matchDecisionPanel').classList.add('hidden');render();
+    autoTimer=setInterval(autoStep,AUTO_DELAY);
+  }
+  function pitch(){
+    if(!mg||mg.finished||mg.paused)return;
     const side=mg.half,{idx:batterIdx,p:batter}=currentBatter(side),pitcher=currentPitcher();
     const mode=modes[byId('matchBatMode').value]||modes.normal;
     const pitchType=byId('matchPitchType').value,course=byId('matchPitchCourse').value;
@@ -796,8 +834,11 @@ renderAll();
     byId('matchStatus').textContent='試合終了。新しい試合を始める場合は「試合開始」を押してください。';
   }
   byId('matchStart').addEventListener('click',initGame);
-  byId('matchReset').addEventListener('click',()=>{mg=null;byId('matchResult').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
-  byId('matchNextPitch').addEventListener('click',pitch);
+  byId('matchReset').addEventListener('click',()=>{stopAuto();mg=null;byId('matchResult').classList.add('hidden');byId('matchDecisionPanel').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchPause').disabled=true;byId('matchResume').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
+  byId('matchPause').addEventListener('click',()=>{if(!mg||mg.finished)return;stopAuto();mg.paused=true;mg.importantPause=false;byId('matchStatus').textContent='試合を一時停止中です。再開ボタンで続行できます。';byId('matchStatus').className='match-status warn';render();});
+  byId('matchResume').addEventListener('click',startAuto);
+  byId('matchDecisionResume').addEventListener('click',startAuto);
+  byId('matchNextPitch').addEventListener('click',()=>{if(!mg||!mg.paused)return;mg.paused=false;mg.importantPause=false;byId('matchDecisionPanel').classList.add('hidden');pitch();if(mg&&!mg.finished)startAuto();});
   byId('matchPitcher').addEventListener('change',()=>{if(mg)mg.pitcherIndex=Number(byId('matchPitcher').value||0);renderPitcherAbility();});
   document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>{if(btn.dataset.view==='matchView')refreshPitcherOptions();}));
   refreshPitcherOptions();
