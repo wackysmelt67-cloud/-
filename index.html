@@ -140,6 +140,12 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView.match-playing.match-active .match-stadium-host{position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;background:#071b12;overflow:hidden}
 #matchView.match-playing.match-active #stadiumStage{width:100%;height:100dvh;min-height:100dvh;border-radius:0}
 #matchView.match-playing.match-active .match-duel-bar{top:max(12px,env(safe-area-inset-top));width:min(92%,560px)}
+#matchView.match-playing.match-active .match-pitch-hud{position:absolute;z-index:6;top:88px;left:12px;max-width:min(330px,52vw);padding:9px 12px;border-radius:11px;background:rgba(12,35,27,.88);color:#fff;font-size:.82rem;line-height:1.5;box-shadow:0 3px 14px #0005;pointer-events:none}
+#matchView.match-playing.match-active .match-tactics-controls{position:absolute;z-index:7;top:154px;left:12px;width:min(330px,52vw);display:grid;gap:7px;margin:0;padding:10px;border-radius:12px;background:rgba(12,35,27,.88);color:#fff;box-shadow:0 3px 14px #0005}
+#matchView.match-playing.match-active .match-tactics-controls .field{min-width:0;gap:3px}
+#matchView.match-playing.match-active .match-tactics-controls label{color:#e7f2e9;font-size:.72rem}
+#matchView.match-playing.match-active .match-tactics-controls select{padding:7px 8px;font-size:.8rem}
+
 .match-overlay-controls{display:none}
 #matchView.match-playing.match-active .match-overlay-controls{display:flex;position:absolute;z-index:7;top:max(12px,env(safe-area-inset-top));right:12px;gap:7px;flex-wrap:wrap;justify-content:flex-end;max-width:42%}
 #matchView.match-playing.match-active .match-overlay-controls .auto-match-controls{display:flex;margin:0;gap:6px}
@@ -152,6 +158,11 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView.match-active #stadiumStage .stadium-overlay{z-index:2}
 @media(max-width:600px){#matchView.match-active #stadiumStage{height:clamp(460px,68vh,620px);min-height:460px}#matchView.match-active #matchDecisionPanel{bottom:10px;padding:9px 10px;width:94%;max-height:40%}#matchView.match-active .match-duel-bar{top:8px;width:94%;gap:7px;padding:8px 9px}.match-duel-bar span{font-size:.82rem}
 #matchView.match-playing.match-active .match-duel-bar{top:max(8px,env(safe-area-inset-top));left:8px;transform:none;width:auto;max-width:62%;justify-content:flex-start}
+#matchView.match-playing.match-active .match-pitch-hud{top:88px;left:8px;max-width:48%;font-size:.72rem;padding:7px 8px}
+#matchView.match-playing.match-active .match-tactics-controls{top:150px;left:8px;width:min(48%,230px);padding:7px;gap:5px}
+#matchView.match-playing.match-active .match-tactics-controls label{font-size:.66rem}
+#matchView.match-playing.match-active .match-tactics-controls select{font-size:.72rem;padding:6px}
+
 #matchView.match-playing.match-active .match-overlay-controls{top:max(8px,env(safe-area-inset-top));right:8px;max-width:36%;flex-direction:column;align-items:flex-end}
 #matchView.match-playing.match-active .match-overlay-controls .auto-match-controls{flex-direction:column;align-items:flex-end}
 #matchView.match-playing.match-active .match-overlay-controls button{font-size:.72rem;padding:7px 8px}
@@ -298,7 +309,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <span id="matchResetHome"></span><button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
       <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
-      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchOverlayControls" class="match-overlay-controls"></div></div>
+      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchOverlayControls" class="match-overlay-controls"></div></div>
       <span id="matchAutoControlsHome"></span><div id="matchAutoControls" class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
       <div id="matchDecisionPanelHome"></div>
       <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3 id="matchDecisionTitle">重要場面：監督の指示</h3><p id="matchDecisionText">状況を確認して指示を選んでください。</p><button id="matchDecisionResume">指示を決定して試合再開</button></div>
@@ -312,7 +323,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       </div>
       <div id="matchBases" class="match-bases"><div class="base-cell">二塁 ◇</div><div class="base-cell">三塁 ◇</div><div class="base-cell">一塁 ◇</div></div>
       <div id="pitcherAbilityPanel" class="pitcher-ability-panel" aria-live="polite"></div>
-      <div class="match-flex">
+      <span id="matchTacticsHome"></span><div id="matchTacticsControls" class="match-flex match-tactics-controls">
         <div class="field"><label for="matchBatMode">打撃指示（自チーム攻撃時）</label><select id="matchBatMode"><option value="normal">通常</option><option value="contact">ミート重視</option><option value="power">強振</option><option value="patient">慎重</option><option value="aggressive">積極</option></select></div>
         <div class="field"><label for="matchPitchType">球種（自チーム守備時）</label><select id="matchPitchType"><option value="fast">ストレート</option><option value="curve">カーブ</option><option value="slider">スライダー</option><option value="fork">フォーク</option></select></div>
         <div class="field"><label for="matchPitchCourse">投球コース</label><select id="matchPitchCourse"><option value="center">真ん中</option><option value="high">高め</option><option value="low">低め</option><option value="inside">内角</option><option value="outside">外角</option></select></div>
@@ -697,9 +708,17 @@ renderAll();
         <span>制球：${control}</span>
         <span>持ち球：${typeText}</span>
       </div>`;
+    const hud=byId('matchPitchHud');
+    if(hud){
+      const selected=types.find(t=>t.id===sel?.value);
+      const selectedText=sel?.value==='fast'?'ストレート':selected?.name||'未選択';
+      const course=byId('matchPitchCourse')?.selectedOptions?.[0]?.textContent||'真ん中';
+      hud.innerHTML=`<b>投手：${escapeHtml(p.name)}</b>　球速 ${velocity} km/h<br>持ち球：${typeText}<br>選択中：${escapeHtml(selectedText)} ／ コース：${escapeHtml(course)}`;
+    }
   }
   function enterMatchStageMode(){
     const host=byId('matchStadiumHost'),overlay=byId('matchOverlayControls');
+    host.appendChild(byId('matchTacticsControls'));
     overlay.appendChild(byId('matchAutoControls'));
     overlay.appendChild(byId('matchReset'));
     byId('matchView').classList.add('match-playing');
@@ -707,6 +726,7 @@ renderAll();
   }
   function leaveMatchStageMode(){
     byId('matchView').classList.remove('match-playing');
+    byId('matchTacticsHome').after(byId('matchTacticsControls'));
     byId('matchAutoControlsHome').after(byId('matchAutoControls'));
     byId('matchResetHome').after(byId('matchReset'));
     requestAnimationFrame(()=>window.resizeStadium?.());
@@ -907,6 +927,8 @@ renderAll();
   byId('matchDecisionResume').addEventListener('click',startAuto);
   byId('matchNextPitch').addEventListener('click',()=>{if(!mg||!mg.paused)return;mg.paused=false;mg.importantPause=false;byId('matchDecisionPanel').classList.add('hidden');pitch();if(mg&&!mg.finished)startAuto();});
   byId('matchPitcher').addEventListener('change',()=>{if(mg)mg.pitcherIndex=Number(byId('matchPitcher').value||0);renderPitcherAbility();});
+  byId('matchPitchType').addEventListener('change',renderPitcherAbility);
+  byId('matchPitchCourse').addEventListener('change',renderPitcherAbility);
   document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>{if(btn.dataset.view==='matchView')refreshPitcherOptions();}));
   refreshPitcherOptions();
 })();
