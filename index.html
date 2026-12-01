@@ -117,6 +117,11 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView .base-cell{padding:12px 5px;background:#f5f8f6;border:1px solid var(--line);border-radius:10px;font-weight:750}
 #matchView .match-log{background:#f5f8f6;border-radius:12px;padding:12px;min-height:115px;line-height:1.7;max-height:260px;overflow:auto}
 #matchView .match-status{padding:11px 13px;border-radius:11px;background:#eff7f1;margin:10px 0;font-weight:700}
+#matchView .pitcher-ability-panel{margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#f5f8f6}
+#matchView .pitcher-ability-title{font-weight:850;margin-bottom:8px}
+#matchView .pitcher-ability-values{display:flex;gap:8px;flex-wrap:wrap}
+#matchView .pitcher-ability-values span{padding:6px 9px;border-radius:8px;background:#fff;border:1px solid var(--line);font-size:.86rem;font-weight:750}
+
 #matchView .match-status.warn{background:#fff5e6;color:#815515}
 #matchView .match-table{overflow-x:auto}#matchView table{min-width:460px}
 
@@ -267,6 +272,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <div class="match-cell"><span id="matchCpuName">CPU</span><b id="matchCpuScore">0</b></div>
       </div>
       <div id="matchBases" class="match-bases"><div class="base-cell">二塁 ◇</div><div class="base-cell">三塁 ◇</div><div class="base-cell">一塁 ◇</div></div>
+      <div id="pitcherAbilityPanel" class="pitcher-ability-panel" aria-live="polite"></div>
       <div class="match-flex">
         <div class="field"><label for="matchBatMode">打撃指示（自チーム攻撃時）</label><select id="matchBatMode"><option value="normal">通常</option><option value="contact">ミート重視</option><option value="power">強振</option><option value="patient">慎重</option><option value="aggressive">積極</option></select></div>
         <div class="field"><label for="matchPitchType">球種（自チーム守備時）</label><select id="matchPitchType"><option value="fast">ストレート</option><option value="curve">カーブ</option><option value="slider">スライダー</option><option value="fork">フォーク</option></select></div>
@@ -580,6 +586,30 @@ renderAll();
     const team=roster();const old=sel.value;
     sel.innerHTML=team.map((s,i)=>`<option value="${i}">${i+1}番 ${escapeHtml(player(s.playerId).name)}${s.position==='P'?'（登録投手）':''}</option>`).join('');
     const pIndex=team.findIndex(s=>s.position==='P');sel.value=old!==''&&Number(old)<team.length?old:String(Math.max(0,pIndex));
+    renderPitcherAbility();
+  }
+  function renderPitcherAbility(){
+    const box=byId('pitcherAbilityPanel');if(!box)return;
+    let p;
+    if(mg && mg.half===1) p=currentPitcher();
+    else if(mg && mg.half===0) p=currentPitcher();
+    else {
+      const team=roster();
+      const index=Number(byId('matchPitcher')?.value||0);
+      p=player(team[index]?.playerId);
+    }
+    if(!p)return;
+    const st=p.stats||{};
+    const grade=p.grade==='G';
+    const velocity=Number(st.pitchSpeed??0);
+    const control=grade?'G':(st.control??'—');
+    const breaking=grade?'G':(st.breaking??'—');
+    box.innerHTML=`<div class="pitcher-ability-title">現在の投手：${escapeHtml(p.name)}</div>
+      <div class="pitcher-ability-values">
+        <span>球速：${velocity} km/h</span>
+        <span>制球：${control}</span>
+        <span>変化量：${breaking}</span>
+      </div>`;
   }
   function initGame(){
     const team=roster();
@@ -603,6 +633,7 @@ renderAll();
     byId('matchCount').textContent=`${mg.outs}アウト / ${mg.balls}ボール ${mg.strikes}ストライク`;
     byId('matchBases').innerHTML=[1,2,0].map(i=>`<div class="base-cell">${['一塁','二塁','三塁'][i]} ${mg.bases[i]?'●':'◇'}</div>`).join('');
     byId('matchNextPitch').disabled=mg.finished;
+    renderPitcherAbility();
     if(mg.finished)showResult();
   }
   function scoreRun(side,batterIdx){
@@ -687,7 +718,7 @@ renderAll();
     const pitchSide=1-side;
     mg.stats[pitchSide][Math.max(0,mg.half===0?(mg.teams[1].findIndex(s=>s.position==='P')<0?0:mg.teams[1].findIndex(s=>s.position==='P')):mg.pitcherIndex)].pitches++;
     const control=stat(pitcher,'control'),breaking=stat(pitcher,'breaking');
-    const zoneChance=clamp(.56+control*.003, .58,.88);const inZone=Math.random()<zoneChance;
+    const zoneChance=clamp(.52+control*.0034, .55,.88);const inZone=Math.random()<zoneChance;
     const swingChance=clamp(.52+stat(batter,'eye')*.002+mode.patience*.004,.28,.82);
     const swings=Math.random()<swingChance;
     if(!inZone&&!swings){mg.balls++;addLog('ボール。');}
@@ -696,7 +727,7 @@ renderAll();
     else{
       const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
       const pitchPenalty={fast:4,curve:breaking*.08,slider:breaking*.09,fork:breaking*.1}[pitchType]||0;
-      const speedPenalty=(stat(pitcher,'pitchSpeed',120)-120)*.001;
+      const speedPenalty=(stat(pitcher,'pitchSpeed',120)-120)*.0015;
       const contact=clamp(.31+(stat(batter,'contact')-stat(pitcher,'breaking'))*.0022+mode.contact*.003-coursePenalty*.003-pitchPenalty*.002-speedPenalty,.12,.78);
       const roll=Math.random();
       if(roll<contact*.68){
@@ -732,6 +763,7 @@ renderAll();
   byId('matchStart').addEventListener('click',initGame);
   byId('matchReset').addEventListener('click',()=>{mg=null;byId('matchResult').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
   byId('matchNextPitch').addEventListener('click',pitch);
+  byId('matchPitcher').addEventListener('change',renderPitcherAbility);
   document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>{if(btn.dataset.view==='matchView')refreshPitcherOptions();}));
   refreshPitcherOptions();
 })();
