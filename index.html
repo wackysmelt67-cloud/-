@@ -1158,7 +1158,7 @@ renderAll();
   }
 
   function setModelLabel(model,text){
-    if(!model)return;
+    if(!model||model.userData.nameTagText===text)return;
     if(model.userData.nameTag){
       const old=model.userData.nameTag;model.remove(old);
       old.material?.map?.dispose();old.material?.dispose();
@@ -1166,7 +1166,7 @@ renderAll();
     const tag=addTextSprite(text,0,0,0,4.7,.82,'#ffffff','#123c2a');
     tag.position.set(0,2.85,0);tag.scale.set(5.2,1.05,1);
     tag.userData.isNameLabel=true;tag.visible=labelsVisible;
-    model.add(tag);model.userData.nameTag=tag;
+    model.add(tag);model.userData.nameTag=tag;model.userData.nameTagText=text;
   }
   function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
     const group=new THREE.Group();
