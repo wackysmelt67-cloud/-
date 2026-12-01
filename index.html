@@ -900,7 +900,7 @@ renderAll();
     ctx.strokeStyle=isPlayerLabel?'rgba(255,255,255,.96)':'rgba(255,255,255,.65)';
     ctx.stroke();
     ctx.fillStyle=color;
-    ctx.font=isPlayerLabel?'900 76px system-ui, sans-serif':'bold 54px system-ui, sans-serif';
+    ctx.font=isPlayerLabel?'900 92px system-ui, sans-serif':'bold 54px system-ui, sans-serif';
     ctx.textAlign='center';
     ctx.textBaseline='middle';
     ctx.lineJoin='round';
@@ -916,9 +916,9 @@ renderAll();
     // スマホは球場全体を映すためカメラが遠くなるので、選手名札を大きくする。
     if(isPlayerLabel){
       const mobile=window.matchMedia('(max-width: 650px)').matches;
-      width=mobile?12.5:8.2;
-      height=mobile?2.9:1.9;
-      y+=mobile?.9:.65;
+      width=mobile?16:8.2;
+      height=mobile?3.7:1.9;
+      y+=mobile?1.15:.65;
     }
     sprite.position.set(x,y,z);
     sprite.scale.set(width,height,1);
