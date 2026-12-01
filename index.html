@@ -165,7 +165,10 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView.match-active #matchDecisionPanel{max-height:43%;overflow-y:auto;overscroll-behavior:contain;touch-action:pan-y;padding:12px 14px}
 #matchView.match-active #matchDecisionPanel button{position:sticky;bottom:0;max-width:100%}
 #matchView.match-active #stadiumStage .stadium-overlay{z-index:2}
-@media(max-width:600px){#matchView.match-active #stadiumStage{height:clamp(460px,68vh,620px);min-height:460px}#matchView.match-active #matchDecisionPanel{bottom:10px;padding:9px 10px;width:94%;max-height:40%}#matchView.match-active .match-duel-bar{top:8px;width:94%;gap:7px;padding:8px 9px}.match-duel-bar span{font-size:.82rem}
+#matchView.match-playing.match-active .match-scoreboard{position:absolute;z-index:6;top:82px;left:50%;transform:translateX(-50%);width:min(92%,560px);padding:7px 10px;border-radius:10px;background:rgba(8,25,39,.92);color:#fff;text-align:center;font-weight:900;pointer-events:none}
+#matchView.match-playing.match-active .match-lineups{position:absolute;z-index:6;top:190px;right:12px;width:min(210px,39vw);max-height:40dvh;overflow:hidden;padding:8px 10px;border-radius:10px;background:rgba(12,35,27,.9);color:#fff;font-size:.72rem;line-height:1.55;pointer-events:none}
+.match-lineup-side{margin-bottom:6px}.match-lineup-side strong{display:block;color:#f4d58b}.match-lineup-side .active{background:#28664a;border-radius:4px;padding:0 3px;font-weight:900}
+@media(max-width:600px){#matchView.match-playing.match-active .match-scoreboard{top:72px;width:auto;min-width:150px;font-size:.78rem;padding:6px 8px}#matchView.match-playing.match-active .match-lineups{top:235px;right:8px;width:min(175px,42vw);font-size:.65rem;padding:6px 7px;max-height:30dvh}#matchView.match-active #stadiumStage{height:clamp(460px,68vh,620px);min-height:460px}#matchView.match-active #matchDecisionPanel{bottom:10px;padding:9px 10px;width:94%;max-height:40%}#matchView.match-active .match-duel-bar{top:8px;width:94%;gap:7px;padding:8px 9px}.match-duel-bar span{font-size:.82rem}
 #matchView.match-playing.match-active .match-duel-bar{top:max(8px,env(safe-area-inset-top));left:8px;transform:none;width:auto;max-width:62%;justify-content:flex-start}
 #matchView.match-playing.match-active .match-pitch-hud{top:88px;left:8px;max-width:48%;font-size:.72rem;padding:7px 8px}
 #matchView.match-playing.match-active .match-live-hud{top:180px;left:8px;min-width:160px;padding:7px 9px;font-size:.76rem}
@@ -321,7 +324,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <span id="matchResetHome"></span><button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
       <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
-      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls" class="match-overlay-controls"></div></div>
+      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchScoreboard" class="match-scoreboard">0－0　1回表</div><div id="matchLineups" class="match-lineups"></div><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls" class="match-overlay-controls"></div></div>
       <span id="matchAutoControlsHome"></span><div id="matchAutoControls" class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
       <div id="matchDecisionPanelHome"></div>
       <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3 id="matchDecisionTitle">重要場面：監督の指示</h3><p id="matchDecisionText">状況を確認して指示を選んでください。</p><button id="matchDecisionResume">指示を決定して試合再開</button></div>
@@ -770,6 +773,8 @@ renderAll();
   function render(){
     if(!mg)return;
     byId('matchUserScore').textContent=mg.scores[0];byId('matchCpuScore').textContent=mg.scores[1];
+    byId('matchScoreboard').textContent=teamName()+' '+mg.scores[0]+'－'+mg.scores[1]+' CPU　｜　'+mg.inning+'回'+(mg.half?'裏':'表')+(mg.finished?'・試合終了':'');
+    byId('matchLineups').innerHTML=mg.teams.map((roster,side)=>{const active=mg.batIndex[side]%roster.length;return '<div class="match-lineup-side"><strong>'+(side===0?escapeHtml(teamName()):'CPUチーム')+(side===mg.half?'【攻撃中】':'【守備中】')+'</strong>'+roster.map((slot,i)=>'<div class="'+(i===active?'active':'')+'">'+(i+1)+'番 '+escapeHtml(player(slot.playerId)?.name||'選手')+(i===active?' ◀ 打席':'')+'</div>').join('')+'</div>';}).join('');
     byId('matchTitle').textContent=mg.finished?'試合終了':`${mg.inning}回${mg.half?'裏':'表'}：${mg.half?'CPU攻撃・自チーム守備':'自チーム攻撃・CPU守備'}`;
     byId('matchCount').textContent=`${mg.outs}アウト / ${mg.balls}ボール ${mg.strikes}ストライク`;
     byId('matchBases').innerHTML=[1,2,0].map(i=>`<div class="base-cell">${['一塁','二塁','三塁'][i]} ${mg.bases[i]?'●':'◇'}</div>`).join('');
@@ -908,9 +913,9 @@ renderAll();
     const swingChance=clamp(.52+stat(batter,'eye')*.002+mode.patience*.004,.28,.82);
     const swings=Math.random()<swingChance;
     if(swings)await (window.playBatterSwing?.()||Promise.resolve());
-    if(!inZone&&!swings){mg.balls++;addLog('ボール。');}
-    else if(inZone&&!swings){mg.strikes++;addLog('見逃しストライク。');}
-    else if(!inZone&&swings){mg.strikes++;addLog('ボール球に手を出した！');}
+    if(!inZone&&!swings){mg.balls++;showPlayCall('ボール！');addLog('ボール。');}
+    else if(inZone&&!swings){mg.strikes++;showPlayCall('見逃しストライク！');addLog('見逃しストライク。');}
+    else if(!inZone&&swings){mg.strikes++;showPlayCall('空振り！');addLog('ボール球に手を出した！');}
     else{
       const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
       const selectedPitch=(pitcher.pitchTypes||[]).find(t=>t.id===pitchType);
@@ -931,17 +936,18 @@ renderAll();
         mg.stats[side][batterIdx].ab++;mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;
         const oldBases=mg.bases.slice();
         const runs=advanceHit(bases,side,batterIdx);
-        await (window.playFieldingAnimation?.({bases,half:side,kind:'hit'})||Promise.resolve());
+        const direction=Math.floor(Math.random()*6);await (window.playFieldingAnimation?.({bases,half:side,kind:'hit',direction})||Promise.resolve());
         if(bases===4){showPlayCall('ホームラン！','home-run');addLog(`${batter.name}：ホームラン！${runs?` ${runs}点！`:''}`);}
+        else showPlayCall(bases===3?'スリーベース！':bases===2?'ツーベース！':'ヒット！');
         await (window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve());
         if(bases!==4)addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
         nextBatter(side);finishAtBat();
       }else if(roll<contact*.68+.22){
-        mg.strikes=Math.min(2,mg.strikes+1);addLog('ファウル。');
-      }else{await (window.playFieldingAnimation?.({bases:1,half:side,kind:'out'})||Promise.resolve());showPlayCall('ファインプレー！','fine-play');mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
+        mg.strikes=Math.min(2,mg.strikes+1);showPlayCall('ファウル！');addLog('ファウル。');
+      }else{const direction=Math.floor(Math.random()*6),fine=Math.random()<.22;await (window.playFieldingAnimation?.({bases:1,half:side,kind:'out',direction})||Promise.resolve());showPlayCall(fine?'ファインプレー！':'アウト！',fine?'fine-play':'');mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
     }
-    if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：三振！`);}
-    else if(mg.balls>=4){walkBatter(side,batterIdx);nextBatter(side);}
+    if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;showPlayCall('三振！');makeOut(side,batterIdx,`${batter.name}：三振！`);}
+    else if(mg.balls>=4){showPlayCall('フォアボール！');walkBatter(side,batterIdx);nextBatter(side);}
     // サヨナラ条件は安打・押し出しの直後にも確認し、3アウトまで続けない。
     checkWalkOff();
     mg.animating=false;
@@ -1298,15 +1304,15 @@ renderAll();
   };
   window.playBatterSwing=function(){
     if(!batterModel||!batterBat)return Promise.resolve();
-    const start=performance.now(),home={...batterModel.userData.batHome};
+    const start=performance.now(),home={...batterModel.userData.batHome},baseYaw=batterModel.position.x>0?Math.PI:0,homeX=batterModel.position.x;
     return new Promise(resolve=>{
       function frame(now){
-        const t=Math.min(1,(now-start)/720);
-        const swing=Math.sin(t*Math.PI);
-        batterBat.rotation.z=home.z-swing*1.75;
-        batterModel.rotation.y=(batterModel.position.x>0?Math.PI:0)+swing*.18;
+        const t=Math.min(1,(now-start)/900),load=Math.max(0,Math.min(1,t/.28)),swing=t<.28?0:t<.68?Math.sin((t-.28)/.4*Math.PI/2):1-Math.max(0,(t-.68)/.32);
+        const stride=Math.sin(load*Math.PI/2);
+        batterBat.rotation.z=home.z-swing*2.05;batterBat.rotation.x=home.x+Math.sin(swing*Math.PI)*.22;
+        batterModel.rotation.y=baseYaw+swing*.32;batterModel.position.x=homeX-stride*.16;
         if(t<1)requestAnimationFrame(frame);
-        else{batterBat.rotation.set(home.x,home.y,home.z);batterModel.rotation.y=batterModel.position.x>0?Math.PI:0;resolve();}
+        else{batterBat.rotation.set(home.x,home.y,home.z);batterModel.rotation.y=baseYaw;batterModel.position.x=homeX;resolve();}
       }
       requestAnimationFrame(frame);
     });
@@ -1365,11 +1371,13 @@ renderAll();
       requestAnimationFrame(frame);
     });
   };
-  window.playFieldingAnimation=function({bases=1,half=0,kind='hit'}={}){
+  window.playFieldingAnimation=function({bases=1,half=0,kind='hit',direction=0}={}){
     const fielders=fielderModels[half===0?1:0]||[];
     if(!stadiumReady||!fielders.length)return Promise.resolve();
     // 打球位置に最も近い野手とカバー役だけが動く。
-    const targetPoint=kind==='out'?[-5,.25,12]:bases===1?[9,.25,-2]:bases===2?[18,.4,-25]:bases===3?[-21,.5,-34]:[0,15,-61];
+    const hitTargets=[[0,.25,9],[12,.25,8],[-12,.25,8],[23,.35,-9],[-23,.35,-9],[0,.5,-35]];
+    const outTargets=[[0,.25,10],[10,.25,13],[-10,.25,13],[18,.3,-3],[-18,.3,-3],[0,.3,-24]];
+    const targetPoint=(kind==='out'?outTargets:hitTargets)[Math.max(0,Math.min(5,direction))];
     const destination=new THREE.Vector3(...targetPoint);
     const ranked=fielders.map((model,index)=>({model,index,distance:model.position.distanceTo(destination)}))
       .filter(x=>x.model.visible).sort((a,b)=>a.distance-b.distance);
