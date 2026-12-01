@@ -250,6 +250,21 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView.match-playing.match-active .match-pitch-hud strong{display:block;font-size:1.12em;}
 .stadium-controls button{font-weight:850;min-width:92px;padding:9px 12px;}
 .stadium-help{max-width:94%;white-space:normal;text-align:center;}
+
+/* 球種HUDとボールカウントを左右に分け、打球後も球場を見やすくする */
+#matchView.match-playing.match-active .match-pitch-hud{
+  top:132px;left:auto;right:12px;transform:none;width:min(43%,360px);max-width:none;
+  padding:7px 9px;font-size:.68rem;line-height:1.35;max-height:22dvh;overflow:hidden;
+}
+#matchView.match-playing.match-active .match-live-hud{
+  top:136px;left:12px;width:min(43%,280px);min-width:0;padding:7px 9px;font-size:.72rem;line-height:1.35;
+}
+#matchView.match-playing.match-active .live-count{gap:7px;font-size:.86rem}
+@media(max-width:600px){
+  #matchView.match-playing.match-active .match-pitch-hud{top:132px;right:8px;width:47%;padding:6px 7px;font-size:.62rem;line-height:1.3;max-height:24dvh}
+  #matchView.match-playing.match-active .match-live-hud{top:132px;left:8px;width:45%;min-width:0;padding:6px 7px;font-size:.67rem;line-height:1.3}
+  #matchView.match-playing.match-active .live-count{gap:5px;font-size:.76rem}
+}
 </style>
 </head>
 <body>
@@ -1482,9 +1497,24 @@ renderAll();
     const torso=model.userData.fieldingTorso,arms=model.userData.fieldingArms;
     const leftHome=arms?.left.rotation.clone(),rightHome=arms?.right.rotation.clone(),torsoHome=torso?.rotation.clone();
     const destinationGround=destination.clone();destinationGround.y=0;
-    const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.45});
-    const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,14,12),ballMat);ball.castShadow=true;scene.add(ball);
+    const ballMat=new THREE.MeshStandardMaterial({color:0xfff4a8,emissive:0xff8a00,emissiveIntensity:1.15,roughness:.32});
+    const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,18,14),ballMat);ball.castShadow=true;scene.add(ball);
     const startBall=new THREE.Vector3(0,1.45,36),start=performance.now(),duration=2050;
+    let hitTrail=null,hitTrailCore=null,hitTrailCurve=null,beyond=null;
+    if(kind==='hit'){
+      const flightDir=destination.clone().sub(startBall).normalize();
+      beyond=destination.clone().add(flightDir.multiplyScalar(9));
+      const trajectoryPoints=[
+        startBall.clone(),
+        new THREE.Vector3(destination.x*.42,4.2,destination.z*.58),
+        new THREE.Vector3(destination.x,3.2,destination.z),
+        new THREE.Vector3(beyond.x,.28,beyond.z)
+      ];
+      hitTrailCurve=new THREE.CatmullRomCurve3(trajectoryPoints);
+      hitTrail=new THREE.Mesh(new THREE.TubeGeometry(hitTrailCurve,56,.12,8,false),new THREE.MeshBasicMaterial({color:0xff8a00,transparent:true,opacity:.95}));
+      hitTrailCore=new THREE.Mesh(new THREE.TubeGeometry(hitTrailCurve,56,.045,6,false),new THREE.MeshBasicMaterial({color:0xfff6b0}));
+      scene.add(hitTrail,hitTrailCore);
+    }
     return new Promise(resolve=>{
       function frame(now){
         const t=Math.min(1,(now-start)/duration);
@@ -1501,8 +1531,6 @@ renderAll();
         }else if(kind==='hit'){
           // ヒットは野手の前を打球が抜ける。グラブに吸着させず、奥へ転がる動きにする。
           const passT=Math.min(1,(t-.62)/.38),passEase=passT*passT*(3-2*passT);
-          const flightDir=destination.clone().sub(startBall).normalize();
-          const beyond=destination.clone().add(flightDir.multiplyScalar(9));
           ball.position.lerpVectors(new THREE.Vector3(destination.x,1.05,destination.z),new THREE.Vector3(beyond.x,.28,beyond.z),passEase);
           ball.position.y+=Math.sin(passT*Math.PI)*.55;
         }else{
@@ -1521,7 +1549,10 @@ renderAll();
           if(arms?.left&&leftHome)arms.left.rotation.copy(leftHome);
           if(arms?.right&&rightHome)arms.right.rotation.copy(rightHome);
           if(torso&&torsoHome)torso.rotation.copy(torsoHome);
-          scene.remove(ball);ball.geometry.dispose();ballMat.dispose();resolve(model.userData.nameTagText||'守備選手');
+          scene.remove(ball);ball.geometry.dispose();ballMat.dispose();
+          if(hitTrail){scene.remove(hitTrail);hitTrail.geometry.dispose();hitTrail.material.dispose();}
+          if(hitTrailCore){scene.remove(hitTrailCore);hitTrailCore.geometry.dispose();hitTrailCore.material.dispose();}
+          resolve(model.userData.nameTagText||'守備選手');
         }
       }
       requestAnimationFrame(frame);
@@ -1597,8 +1628,8 @@ renderAll();
   }
   function setCamera(mode){
     const mobile=isPortraitScreen();
-    if(mode==='top'||mode==='high'){theta=0;phi=.10;distance=mobile?112:116;}
-    else{theta=0;phi=1.18;distance=mobile?82:86;}
+    if(mode==='top'||mode==='high'){theta=0;phi=.10;distance=mobile?126:130;}
+    else{theta=0;phi=1.18;distance=mobile?98:102;}
     updateCamera();
   }
   function resize(){
@@ -1609,7 +1640,7 @@ renderAll();
     camera.aspect=w/h;
     // Portrait screens use a slightly tighter field of view so players are
     // easier to see without relying on maximum pinch zoom.
-    camera.fov=mobile?68:42;
+    camera.fov=mobile?74:46;
     camera.updateProjectionMatrix();
   }
   function animate(){
