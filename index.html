@@ -658,7 +658,7 @@ renderAll();
   const $match=byId;
   let mg=null;
   let autoTimer=null;
-  const AUTO_DELAY=900;
+  const AUTO_DELAY=3600;
   const names={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク',cut:'カットボール',shoot:'シュート',changeup:'チェンジアップ',knuckleCurve:'ナックルカーブ'};
   const modes={normal:{label:'通常',contact:0,power:0,patience:0},contact:{label:'ミート重視',contact:15,power:-7,patience:0},power:{label:'強振',contact:-13,power:18,patience:-3},patient:{label:'慎重',contact:-3,power:-4,patience:15},aggressive:{label:'積極',contact:4,power:3,patience:-10}};
   function roster(){return window.yosephCurrentTeam?.()||[];}
@@ -764,6 +764,7 @@ renderAll();
     byId('matchBases').innerHTML=[1,2,0].map(i=>`<div class="base-cell">${['一塁','二塁','三塁'][i]} ${mg.bases[i]?'●':'◇'}</div>`).join('');
     const occupied=mg.bases.map((runner,i)=>runner!==null&&runner!==undefined?['一塁','二塁','三塁'][i]:null).filter(Boolean);
     byId('matchLiveHud').innerHTML=`<div class="live-count"><b>B ${mg.balls}</b><b>S ${mg.strikes}</b><b>O ${mg.outs}</b></div><div class="live-bases">走者：${occupied.length?occupied.join('・'):'なし'}</div>`;
+    window.syncMatchScene?.(mg.half,mg.bases);
     byId('matchNextPitch').disabled=mg.finished||!mg.paused;
     byId('matchPause').disabled=mg.finished||mg.paused;
     byId('matchResume').disabled=mg.finished||!mg.paused;
@@ -865,7 +866,7 @@ renderAll();
     byId('matchStatus').className='match-status warn';render();
   }
   function autoStep(){
-    if(!mg||mg.finished||mg.paused)return;
+    if(!mg||mg.finished||mg.paused||mg.animating)return;
     const key=mg.inning+'-'+mg.half+'-'+mg.batIndex[mg.half];
     if(hasScoringThreat()&&mg.lastDecisionKey!==key){mg.lastDecisionKey=key;pauseForDecision();return;}
     pitch();
@@ -878,19 +879,22 @@ renderAll();
     byId('matchDecisionPanel').classList.add('hidden');render();
     autoTimer=setInterval(autoStep,AUTO_DELAY);
   }
-  function pitch(){
-    if(!mg||mg.finished||mg.paused)return;
+  async function pitch(){
+    if(!mg||mg.finished||mg.paused||mg.animating)return;
+    mg.animating=true;
     const side=mg.half,{idx:batterIdx,p:batter}=currentBatter(side),pitcher=currentPitcher();
     const mode=modes[byId('matchBatMode').value]||modes.normal;
     const pitchType=byId('matchPitchType').value,course=byId('matchPitchCourse').value;
     // 3D演出：投手の腕振りとボールの軌道を再生（試合結果の判定ロジックは変更しない）。
-    window.playPitchAnimation?.({course,pitchType});
+    await (window.playPitchAnimation?.({course,pitchType})||Promise.resolve());
+    if(!mg||mg.finished)return;
     const pitchSide=1-side;
     mg.stats[pitchSide][Math.max(0,mg.half===0?(mg.teams[1].findIndex(s=>s.position==='P')<0?0:mg.teams[1].findIndex(s=>s.position==='P')):mg.pitcherIndex)].pitches++;
     const control=stat(pitcher,'control'),breaking=stat(pitcher,'breaking');
     const zoneChance=clamp(.52+control*.0034, .55,.88);const inZone=Math.random()<zoneChance;
     const swingChance=clamp(.52+stat(batter,'eye')*.002+mode.patience*.004,.28,.82);
     const swings=Math.random()<swingChance;
+    if(swings)await (window.playBatterSwing?.()||Promise.resolve());
     if(!inZone&&!swings){mg.balls++;addLog('ボール。');}
     else if(inZone&&!swings){mg.strikes++;addLog('見逃しストライク。');}
     else if(!inZone&&swings){mg.strikes++;addLog('ボール球に手を出した！');}
@@ -912,17 +916,21 @@ renderAll();
         else if(hitRoll<homeRunRate+doubleRate)bases=2;
         else if(hitRoll<homeRunRate+doubleRate+tripleRate)bases=3;
         mg.stats[side][batterIdx].ab++;mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;
+        const oldBases=mg.bases.slice();
         const runs=advanceHit(bases,side,batterIdx);
+        await (window.playFieldingAnimation?.({bases})||Promise.resolve());
+        await (window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve());
         addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
         nextBatter(side);finishAtBat();
       }else if(roll<contact*.68+.22){
         mg.strikes=Math.min(2,mg.strikes+1);addLog('ファウル。');
-      }else{mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
+      }else{await (window.playFieldingAnimation?.({bases:1})||Promise.resolve());mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
     }
     if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：三振！`);}
     else if(mg.balls>=4){walkBatter(side,batterIdx);nextBatter(side);}
     // サヨナラ条件は安打・押し出しの直後にも確認し、3アウトまで続けない。
     checkWalkOff();
+    mg.animating=false;
     render();
   }
   function showResult(){
@@ -1255,6 +1263,33 @@ renderAll();
         batterModel.rotation.y=(batterModel.position.x>0?Math.PI:0)+swing*.18;
         if(t<1)requestAnimationFrame(frame);
         else{batterBat.rotation.set(home.x,home.y,home.z);batterModel.rotation.y=batterModel.position.x>0?Math.PI:0;resolve();}
+      }
+      requestAnimationFrame(frame);
+    });
+  };
+  window.playRunningAnimation=function({half=0,bases=1,oldBases=[]}={}){
+    if(!batterModel)return Promise.resolve();
+    const basePoints=[[12,0,24],[0,0,12],[-12,0,24],[0,0,36]];
+    const start=performance.now(),duration=1900;
+    const origin=batterModel.position.clone();
+    const destination=new THREE.Vector3(...basePoints[Math.min(3,bases-1)]);
+    const sideModels=runnerModels[half]||[];
+    const runnerMoves=oldBases.map((runner,index)=>({model:sideModels[index],from:new THREE.Vector3(...basePoints[index]),to:new THREE.Vector3(...basePoints[Math.min(3,index+bases)])})).filter(x=>x.model&&runner!==null);
+    sideModels.forEach((m,i)=>{if(oldBases[i]!==null&&oldBases[i]!==undefined)m.visible=true;});
+    batterModel.visible=true;
+    return new Promise(resolve=>{
+      function frame(now){
+        const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
+        batterModel.position.lerpVectors(origin,destination,ease);
+        batterModel.rotation.y=(half===0?Math.PI:0)+Math.sin(t*Math.PI*8)*.12;
+        runnerMoves.forEach(({model,from,to})=>model.position.lerpVectors(from,to,ease));
+        if(t<1)requestAnimationFrame(frame);
+        else{
+          batterModel.position.set(half===0?2.25:-2.25,0,34.2);
+          batterModel.rotation.y=half===0?Math.PI:0;
+          window.syncMatchScene?.(half,[]);
+          resolve();
+        }
       }
       requestAnimationFrame(frame);
     });
