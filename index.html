@@ -895,7 +895,10 @@ renderAll();
     window.updateMatchSceneNames?.({batter:batter?.p?.name||'打者',pitcher:pitcher?.name||'投手',runners:runnerNames});
     byId('matchDuelSide').textContent=mg.half===0?escapeHtml(namesForMatch[0])+'攻撃・'+escapeHtml(namesForMatch[1])+'投手':escapeHtml(namesForMatch[1])+'攻撃・'+escapeHtml(namesForMatch[0])+'投手';
     renderPitcherAbility();
-    if(online.mode==='host'&&online.roomRef&&mg)online.roomRef.child('state').set({mg:mg,updatedAt:Date.now()}).catch(e=>onlineStatus('試合同期エラー：'+e.message));
+    if(online.mode==='host'&&online.roomRef&&mg){
+      online.roomRef.child('state').set({mg:mg,updatedAt:Date.now()}).catch(e=>onlineStatus('試合同期エラー：'+e.message));
+      if(mg.finished&&online.roomData?.status!=='finished')online.roomRef.update({status:'finished'}).catch(e=>onlineStatus('試合終了の同期に失敗：'+e.message));
+    }
     if(mg.finished){stopAuto();showResult();}
   }
   function scoreRun(side,batterIdx){
@@ -1015,6 +1018,7 @@ renderAll();
     const speedOffset={fast:0,curve:-12,slider:-7,fork:-10,sweeper:-7,shoot:-4,cut:-5,changeup:-16}[pitchType]??-6;
     const actualSpeed=Math.max(80,Math.round(stat(pitcher,'pitchSpeed',120)+speedOffset+(Math.random()*3-1)));
     mg.lastPitch={pitcherName:pitcher.name,pitchName,speed:actualSpeed};
+    mg.currentPitchType=pitchType;mg.currentPitchCourse=course;mg.currentBatMode=byId('matchBatMode').value;
     // 3D演出：投球と同時に直近の球種・球速を表示する。
     renderPitcherAbility();
     await (window.playPitchAnimation?.({course,pitchType})||Promise.resolve());
@@ -1126,6 +1130,9 @@ renderAll();
       }else{
         onlineStatus('ルームコード：'+online.code+' ／ '+online.hostName+' のルームに参加中です。ホストが試合を開始します。');
       }
+      if(online.mode==='guest'&&!data.state&&(data.status==='ready'||data.status==='waiting')){
+        if(mg){stopAuto();mg=null;leaveMatchStageMode();byId('matchResult').classList.add('hidden');byId('matchStatus').textContent='ホストが試合を開始するまで待っています。';}
+      }
       if(online.mode==='guest'&&data.state&&data.state.mg&&data.state.updatedAt>online.lastStateAt){
         online.lastStateAt=data.state.updatedAt;
         stopAuto();
@@ -1133,8 +1140,13 @@ renderAll();
         byId('matchUserName').textContent=(mg.teamNames||[online.hostName,online.guestName])[0];
         byId('matchCpuName').textContent=(mg.teamNames||[online.hostName,online.guestName])[1];
         byId('matchResult').classList.add('hidden');
+        if(mg.currentPitchType)byId('matchPitchType').value=mg.currentPitchType;
+        if(mg.currentPitchCourse)byId('matchPitchCourse').value=mg.currentPitchCourse;
+        if(mg.currentBatMode)byId('matchBatMode').value=mg.currentBatMode;
         enterMatchStageMode();
         byId('matchLog').innerHTML=(mg.logs||[]).map(x=>'<div>'+escapeHtml(x)+'</div>').join('');
+        const recentLog=mg.logs?.[0];
+        if(recentLog&&recentLog!==online.lastPlayLog){showPlayCall(recentLog);online.lastPlayLog=recentLog;}
         render();
       }
       updateOnlineControls();
@@ -1163,7 +1175,7 @@ renderAll();
   }
   function activateOnline(mode,code,ref,data,uid){
     detachOnlineListener();
-    online={mode,code,roomRef:ref,roomData:data,hostName:data.hostName||'ホストチーム',guestName:data.guestName||'ゲストチーム',uid,lastStateAt:0};
+    online={mode,code,roomRef:ref,roomData:data,hostName:data.hostName||'ホストチーム',guestName:data.guestName||'ゲストチーム',uid,lastStateAt:0,lastPlayLog:null};
     byId('onlineRoomCode').value=code;
     connectOnlinePresence(ref,uid);
     attachOnlineRoom();
@@ -1172,11 +1184,12 @@ renderAll();
     try{
       const uid=ensureOnlineAuth(),team=roster(),name=localTeamName();
       let code=makeRoomCode(),ref=firebase.database().ref('yosephRooms/'+code);
-      for(let tries=0;tries<4;tries++){
-        const exists=(await ref.once('value')).exists();
-        if(!exists)break;
+      let available=false;
+      for(let tries=0;tries<8;tries++){
+        if(!(await ref.once('value')).exists()){available=true;break;}
         code=makeRoomCode();ref=firebase.database().ref('yosephRooms/'+code);
       }
+      if(!available)throw new Error('空いているルームコードを確保できませんでした。');
       const data={code,hostUid:uid,hostName:name,hostTeam:team,guestUid:null,guestName:null,guestTeam:null,status:'waiting',createdAt:Date.now()};
       await ref.set(data);
       activateOnline('host',code,ref,data,uid);
@@ -1224,7 +1237,9 @@ renderAll();
   byId('onlineRoomCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
 
   byId('matchStart').addEventListener('click',initGame);
+  updateOnlineControls();
   byId('matchReset').addEventListener('click',()=>{stopAuto();mg=null;leaveMatchStageMode();byId('matchResult').classList.add('hidden');byId('matchDecisionPanel').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchPause').disabled=true;byId('matchResume').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
+  byId('matchReset').addEventListener('click',()=>{if(online.mode==='host'&&online.roomRef)online.roomRef.update({status:online.roomData?.guestTeam?'ready':'waiting',state:null}).catch(e=>onlineStatus('リセット同期エラー：'+e.message));updateOnlineControls();});
   byId('matchPause').addEventListener('click',()=>{if(!mg||mg.finished||online.mode==='guest')return;stopAuto();mg.paused=true;mg.importantPause=false;byId('matchStatus').textContent='試合を一時停止中です。再開ボタンで続行できます。';byId('matchStatus').className='match-status warn';render();});
   byId('matchResume').addEventListener('click',startAuto);
   byId('matchDecisionResume').addEventListener('click',startAuto);
