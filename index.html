@@ -129,12 +129,12 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView .auto-match-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 #matchView .auto-match-controls button{border:0;border-radius:10px;padding:10px 14px;font-weight:800}
 #matchView .decision-panel{border:2px solid #c28a25;background:#fff8e9;border-radius:14px;padding:14px;margin:12px 0}
-.match-stadium-host{display:none}
+.match-stadium-host{display:none;position:relative}
 #matchView.match-active .match-stadium-host{display:block;margin:14px 0}
 #matchView.match-active #stadiumStage{height:clamp(360px,58vw,620px);min-height:360px}
 #matchView.match-active .stadium-controls,#matchView.match-active .stadium-help{display:none}
 #matchView.match-active #matchDecisionPanel{position:absolute;z-index:5;left:50%;bottom:18px;transform:translateX(-50%);width:min(92%,560px);margin:0;background:rgba(255,248,233,.96);box-shadow:0 8px 28px rgba(0,0,0,.28)}
-#matchView.match-active #stadiumStage{overflow:visible}
+#matchView.match-active #stadiumStage{overflow:hidden}
 #matchView.match-active #stadiumStage .stadium-overlay{z-index:2}
 @media(max-width:600px){#matchView.match-active #stadiumStage{height:390px;min-height:340px}#matchView.match-active #matchDecisionPanel{bottom:10px;padding:10px}}
 
@@ -568,9 +568,8 @@ function switchView(id){
   const decision=$('matchDecisionPanel'),decisionHome=$('matchDecisionPanelHome');
   if(id==='matchView'){
     matchHost.appendChild(stage);
-    stage.appendChild(decision);
+    matchHost.appendChild(decision);
     $('matchView').classList.add('match-active');
-    requestAnimationFrame(()=>window.resizeStadium?.());
   }else{
     stageHome.appendChild(stage);
     decisionHome.appendChild(decision);
@@ -578,8 +577,9 @@ function switchView(id){
   }
   ['teamView','stadiumView','playersView','guideView','matchView'].forEach(viewId=>$(viewId).classList.toggle('hidden',viewId!==id));
   document.querySelectorAll('.nav button').forEach(btn=>btn.classList.toggle('active',btn.dataset.view===id));
-  if(id==='stadiumView')window.showStadium?.();
-  if(id==='matchView')window.showStadium?.();
+  if(id==='stadiumView'||id==='matchView'){
+    requestAnimationFrame(()=>window.showStadium?.());
+  }
 }
 document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>switchView(btn.dataset.view)));
 $('saveTeam').addEventListener('click',saveTeam);
