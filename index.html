@@ -772,6 +772,8 @@ renderAll();
     const batter=currentBatter(),pitcher=currentPitcher();
     byId('matchPitcherName').textContent=pitcher?.name||'---';
     byId('matchBatterName').textContent=batter?.p?.name||'---';
+    const runnerNames=mg.bases.map(r=>r===null||r===undefined?'':(player(mg.teams[mg.half][r]?.playerId)?.name||'走者'));
+    window.updateMatchSceneNames?.({batter:batter?.p?.name||'打者',pitcher:pitcher?.name||'投手',runners:runnerNames});
     byId('matchDuelSide').textContent=mg.half===0?'自チーム攻撃・CPU投手':'CPU攻撃・自チーム投手';
     renderPitcherAbility();
     if(mg.finished){stopAuto();showResult();}
@@ -918,13 +920,13 @@ renderAll();
         mg.stats[side][batterIdx].ab++;mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;
         const oldBases=mg.bases.slice();
         const runs=advanceHit(bases,side,batterIdx);
-        await (window.playFieldingAnimation?.({bases,half:side})||Promise.resolve());
+        await (window.playFieldingAnimation?.({bases,half:side,kind:'hit'})||Promise.resolve());
         await (window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve());
         addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
         nextBatter(side);finishAtBat();
       }else if(roll<contact*.68+.22){
         mg.strikes=Math.min(2,mg.strikes+1);addLog('ファウル。');
-      }else{await (window.playFieldingAnimation?.({bases:1,half:side})||Promise.resolve());mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
+      }else{await (window.playFieldingAnimation?.({bases:1,half:side,kind:'out'})||Promise.resolve());mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！`);}
     }
     if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：三振！`);}
     else if(mg.balls>=4){walkBatter(side,batterIdx);nextBatter(side);}
@@ -1155,6 +1157,17 @@ renderAll();
     return sprite;
   }
 
+  function setModelLabel(model,text){
+    if(!model)return;
+    if(model.userData.nameTag){
+      const old=model.userData.nameTag;model.remove(old);
+      old.material?.map?.dispose();old.material?.dispose();
+    }
+    const tag=addTextSprite(text,0,0,0,4.7,.82,'#ffffff','#123c2a');
+    tag.position.set(0,2.85,0);tag.scale.set(5.2,1.05,1);
+    tag.userData.isNameLabel=true;tag.visible=labelsVisible;
+    model.add(tag);model.userData.nameTag=tag;
+  }
   function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
     const group=new THREE.Group();
     const jersey=material(empty?'#9ba99e':cpu?'#e4e7e5':'#174f9a');
@@ -1181,12 +1194,7 @@ renderAll();
     group.scale.setScalar(empty?.86:1);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
-    // CPU選手には名前札を表示しない（打撃時の視界を確保）。
-    if(!cpu){
-      const label=empty?'未配置':`${slotNumber}番 ${player.name}`;
-      const tag=addTextSprite(label,position[0],3.25,position[2],4.7,.82,empty?'#e5ede7':'#ffffff','#123c2a');
-      tag.visible=labelsVisible;
-    }
+    if(!cpu)setModelLabel(group,empty?'未配置':`${slotNumber}番 ${player.name}`);
     return group;
   }
 
@@ -1234,6 +1242,7 @@ renderAll();
     fielderModels[1].push(createPlayerModel({name:'三塁手'},'', [-18,0,24],true,false));
     // 打者はホームベース横のバッターボックスに常時配置する。
     batterModel=createPlayerModel({name:'打者'},'', [2.25,0,34.2],true,false);
+    setModelLabel(batterModel,'打者');
     batterModel.rotation.y=Math.PI;
     batterBat=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,1.65,8),material('#b98b4f'));
     batterBat.position.set(.66,1.45,.22);batterBat.rotation.z=Math.PI/2.7;
@@ -1244,19 +1253,28 @@ renderAll();
     for(let side=0;side<2;side++){
       runnerModels[side]=baseSpots.map((spot,i)=>{
         const runner=createPlayerModel({name:'走者'},'',spot,side===1,false);
+        setModelLabel(runner,'走者');
         runner.scale.setScalar(.72);runner.visible=false;return runner;
       });
     }
+    setModelLabel(pitcherModels[0],'投手');setModelLabel(pitcherModels[1],'投手');
     const teamName=document.getElementById('teamName')?.value?.trim()||'マイチーム';
     const cost=window.yosephCurrentCost?.()??0;
     const overlay=document.getElementById('stadiumOverlay');
     overlay.innerHTML=`チーム：${escapeText(teamName)}<br>編成：${current.length} / 6人　・　コスト：${cost} / 60`;
   }
+  window.updateMatchSceneNames=function({batter='打者',pitcher='投手',runners=[]}={}){
+    setModelLabel(batterModel,batter);setModelLabel(pitcherModel,pitcher);
+    runnerModels.forEach((side,sideIndex)=>side.forEach((model,i)=>{
+      setModelLabel(model,sideIndex===window.matchHalfForLabels?(runners[i]||'走者'):'走者');
+    }));
+  };
   window.syncMatchScene=function(half,bases){
     if(!batterModel)return;
     batterModel.position.set(half===0?2.25:-2.25,0,34.2);
     batterModel.rotation.y=half===0?Math.PI:0;
     pitcherModel=pitcherModels[half===0?1:0]||pitcherModels[0];
+    window.matchHalfForLabels=half;
     fielderModels[0].forEach(m=>{m.visible=half===1;});
     fielderModels[1].forEach(m=>{m.visible=half===0;});
     const spots=[[12,0,24],[0,0,12],[-12,0,24]];
@@ -1283,56 +1301,86 @@ renderAll();
   };
   window.playRunningAnimation=function({half=0,bases=1,oldBases=[]}={}){
     if(!batterModel)return Promise.resolve();
-    const basePoints=[[12,0,24],[0,0,12],[-12,0,24],[0,0,36]];
-    const start=performance.now(),duration=1900;
-    const origin=batterModel.position.clone();
-    const destination=new THREE.Vector3(...basePoints[Math.min(3,bases-1)]);
-    const sideModels=runnerModels[half]||[];
-    const runnerMoves=oldBases.map((runner,index)=>({runner,model:sideModels[index],from:new THREE.Vector3(...basePoints[index]),to:new THREE.Vector3(...basePoints[Math.min(3,index+bases)])})).filter(x=>x.runner!==null&&x.runner!==undefined&&x.model);
-    sideModels.forEach((m,i)=>{if(oldBases[i]!==null&&oldBases[i]!==undefined)m.visible=true;});
-    batterModel.visible=true;
+    // 各塁間をベースラインに沿って曲がるルート。0=一塁、1=二塁、2=三塁、3=ホーム。
+    const legs=[
+      [[12,0,24],[9,0,20],[5,0,15],[0,0,12]],
+      [[0,0,12],[-5,0,15],[-9,0,20],[-12,0,24]],
+      [[-12,0,24],[-9,0,29],[-4,0,34],[0,0,36]],
+      [[0,0,36],[-4,0,33],[-9,0,28],[12,0,24]]
+    ];
+    const route=(start,steps)=>{
+      const pts=[];let index=start;
+      for(let step=0;step<steps;step++){
+        const segment=legs[index%4];
+        pts.push(...(pts.length?segment.slice(1):segment).map(p=>new THREE.Vector3(...p)));
+        index=(index+1)%4;
+      }
+      return pts;
+    };
+    const pointAt=(pts,t)=>{
+      if(pts.length<2)return pts[0]?.clone()||new THREE.Vector3();
+      const lengths=[];let total=0;
+      for(let i=1;i<pts.length;i++){const len=pts[i-1].distanceTo(pts[i]);lengths.push(len);total+=len;}
+      let d=total*t;
+      for(let i=0;i<lengths.length;i++){
+        if(d<=lengths[i]||i===lengths.length-1)return pts[i].clone().lerp(pts[i+1],lengths[i]?d/lengths[i]:1);
+        d-=lengths[i];
+      }
+      return pts[pts.length-1].clone();
+    };
+    const duration=2400,startTime=performance.now(),sideModels=runnerModels[half]||[];
+    const batterSteps=bases===4?4:Math.max(1,Math.min(3,bases));
+    const batterRoute=route(3,batterSteps);
+    const runnerMoves=oldBases.map((runner,index)=>{
+      if(runner===null||runner===undefined||!sideModels[index])return null;
+      return {model:sideModels[index],pts:route(index,Math.max(1,Math.min(4,bases)))};
+    }).filter(Boolean);
+    runnerMoves.forEach(({model})=>model.visible=true);batterModel.visible=true;
     return new Promise(resolve=>{
       function frame(now){
-        const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
-        batterModel.position.lerpVectors(origin,destination,ease);
-        batterModel.rotation.y=(half===0?Math.PI:0)+Math.sin(t*Math.PI*8)*.12;
-        runnerMoves.forEach(({model,from,to})=>model.position.lerpVectors(from,to,ease));
+        const t=Math.min(1,(now-startTime)/duration),ease=t*t*(3-2*t);
+        batterModel.position.copy(pointAt(batterRoute,ease));
+        batterModel.rotation.y=(half===0?Math.PI:0)+Math.sin(t*Math.PI*10)*.12;
+        runnerMoves.forEach(({model,pts})=>model.position.copy(pointAt(pts,ease)));
         if(t<1)requestAnimationFrame(frame);
         else{
           batterModel.position.set(half===0?2.25:-2.25,0,34.2);
           batterModel.rotation.y=half===0?Math.PI:0;
-          window.syncMatchScene?.(half,[]);
-          resolve();
+          runnerMoves.forEach(({model})=>{model.visible=false;});
+          window.syncMatchScene?.(half,[]);resolve();
         }
       }
       requestAnimationFrame(frame);
     });
   };
-  window.playFieldingAnimation=function({bases=1,half=0}={}){
-    const activeFielders=fielderModels[half===0?1:0]||[];
-    if(!stadiumReady||!activeFielders.length)return Promise.resolve();
-    const targets={1:[8,1,24],2:[12,2,7],3:[-8,3,-14],4:[0,10,-48]};
-    const targetPoint=targets[bases]||targets[1];
-    const start=performance.now(),duration=1850;
-    const originals=activeFielders.map(m=>m.position.clone());
+  window.playFieldingAnimation=function({bases=1,half=0,kind='hit'}={}){
+    const fielders=fielderModels[half===0?1:0]||[];
+    if(!stadiumReady||!fielders.length)return Promise.resolve();
+    // 打球位置に最も近い野手とカバー役だけが動く。
+    const targetPoint=kind==='out'?[-5,.25,12]:bases===1?[9,.25,-2]:bases===2?[18,.4,-25]:bases===3?[-21,.5,-34]:[0,15,-61];
+    const destination=new THREE.Vector3(...targetPoint);
+    const ranked=fielders.map((model,index)=>({model,index,distance:model.position.distanceTo(destination)}))
+      .filter(x=>x.model.visible).sort((a,b)=>a.distance-b.distance);
+    const primary=ranked[0],backup=ranked[1],movers=[primary,backup].filter(Boolean);
+    const originals=movers.map(x=>x.model.position.clone());
     const ballMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.45});
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.23,14,12),ballMat);scene.add(ball);
-    const destination=new THREE.Vector3(...targetPoint);
+    const start=performance.now(),duration=1900;
     return new Promise(resolve=>{
       function frame(now){
-        const t=Math.min(1,(now-start)/duration),ease=t*t*(3-2*t);
-        ball.position.set(destination.x*ease,1.1+Math.sin(t*Math.PI)*3+destination.y*ease,destination.z*ease+36*(1-ease));
-        activeFielders.forEach((m,i)=>{
-          const original=originals[i];
-          const weight=i===0?.5:i===1?.75:i===2?.65:.42;
-          const dest=new THREE.Vector3(destination.x*weight,0,destination.z*weight);
-          if(t<.72)m.position.lerpVectors(original,dest,ease);
-          else m.position.lerpVectors(dest,original,(t-.72)/.28);
-          m.rotation.y=Math.atan2(destination.x-original.x,destination.z-original.z);
+        const t=Math.min(1,(now-start)/duration),approach=Math.min(1,t/.68),returnT=Math.max(0,(t-.68)/.32);
+        const ease=approach*approach*(3-2*approach);
+        ball.position.set(destination.x*ease,1+Math.sin(t*Math.PI)*2.8,destination.z*ease+36*(1-ease));
+        movers.forEach((entry,i)=>{
+          const original=originals[i],offset=i===0?new THREE.Vector3(0,0,0):new THREE.Vector3(-Math.sign(destination.x||1)*5,0,4);
+          const dest=destination.clone().add(offset);dest.y=0;
+          if(t<.68)entry.model.position.lerpVectors(original,dest,ease);
+          else entry.model.position.lerpVectors(dest,original,returnT*returnT*(3-2*returnT));
+          entry.model.rotation.y=Math.atan2(destination.x-original.x,destination.z-original.z);
         });
         if(t<1)requestAnimationFrame(frame);
         else{
-          activeFielders.forEach((m,i)=>{m.position.copy(originals[i]);});
+          movers.forEach((entry,i)=>entry.model.position.copy(originals[i]));
           scene.remove(ball);ball.geometry.dispose();ballMat.dispose();resolve();
         }
       }
@@ -1496,7 +1544,7 @@ renderAll();
   document.getElementById('topStadiumCamera').addEventListener('click',()=>setCamera('top'));
   document.getElementById('toggleStadiumNames').addEventListener('click',event=>{
     labelsVisible=!labelsVisible;event.currentTarget.textContent=labelsVisible?'選手名を非表示':'選手名を表示';
-    playerGroup?.children.filter(obj=>obj.userData?.isNameLabel).forEach(obj=>obj.visible=labelsVisible);
+    playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=labelsVisible;});
   });
   // Prepare the renderer on first opening to avoid creating a zero-width canvas while hidden.
 })();
