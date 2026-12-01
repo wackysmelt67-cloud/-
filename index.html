@@ -1247,7 +1247,9 @@ renderAll();
     if(!batterModel)return;
     batterModel.position.set(half===0?2.25:-2.25,0,34.2);
     batterModel.rotation.y=half===0?Math.PI:0;
+    const spots=[[12,0,24],[0,0,12],[-12,0,24]];
     for(let side=0;side<2;side++)runnerModels[side]?.forEach((model,i)=>{
+      model.position.set(...spots[i]);
       const active=side===half&&bases?.[i]!==null&&bases?.[i]!==undefined;
       model.visible=!!active;
     });
@@ -1274,7 +1276,7 @@ renderAll();
     const origin=batterModel.position.clone();
     const destination=new THREE.Vector3(...basePoints[Math.min(3,bases-1)]);
     const sideModels=runnerModels[half]||[];
-    const runnerMoves=oldBases.map((runner,index)=>({model:sideModels[index],from:new THREE.Vector3(...basePoints[index]),to:new THREE.Vector3(...basePoints[Math.min(3,index+bases)])})).filter(x=>x.model&&runner!==null);
+    const runnerMoves=oldBases.map((runner,index)=>({runner,model:sideModels[index],from:new THREE.Vector3(...basePoints[index]),to:new THREE.Vector3(...basePoints[Math.min(3,index+bases)])})).filter(x=>x.runner!==null&&x.runner!==undefined&&x.model);
     sideModels.forEach((m,i)=>{if(oldBases[i]!==null&&oldBases[i]!==undefined)m.visible=true;});
     batterModel.visible=true;
     return new Promise(resolve=>{
