@@ -208,7 +208,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
   <section id="playersView" class="hidden">
     <div class="panel">
       <div class="section-head"><div><h2>選手名鑑</h2><p>能力値は現時点の設定案です。仮の数値は今後の調整で変更できます。</p></div></div>
-            <div class="table-wrap">
+      <div class="table-wrap">
         <table>
           <thead><tr><th>選手</th><th>コスト</th><th>ミート</th><th>パワー</th><th>選球眼</th><th>走力</th><th>守備</th><th>肩力</th></tr></thead>
           <tbody id="playerTable"></tbody>
@@ -224,7 +224,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <h2>現在の編成ルール</h2>
       <ul>
         <li>登録選手は8人、出場枠は6人。</li>
-        <li>同じ選手を複数枠に選択できます。</li>
+        <li>同じ選手を複数回選択できます。</li>
         <li>チームコスト上限は60。</li>
         <li>コスト：吉田60、肥後・岩野・川本20、大谷・尾形・脇坂10、山添0。</li>
         <li>吉田1人＋山添5人はコスト60。</li>
@@ -418,7 +418,7 @@ function renderRoster(){
   if(selectedTeam.length===0){
     list.innerHTML=Array.from({length:ROSTER_SIZE},(_,i)=>`<div class="empty-slot">${i+1}番枠：選手未選択</div>`).join('');
   }else{
-        list.innerHTML=selectedTeam.map((slot,index)=>{
+    list.innerHTML=selectedTeam.map((slot,index)=>{
       const p=playerById(slot.playerId);
       const options=POSITIONS.map(pos=>`<option value="${pos.id}" ${slot.position===pos.id?'selected':''}>${pos.label}</option>`).join('');
       return `<div class="roster-row" draggable="true" data-index="${index}">
@@ -516,7 +516,7 @@ $('clearTeam').addEventListener('click',clearTeam);
 /* Firebase匿名認証は、次段階のオンライン機能に向けて維持します。
    今回のチーム編成保存先は同じブラウザ内の localStorage です。 */
 const firebaseConfig={
-  apiKey:"AIzaSyDx0RMgATU5mPqyXdo0EHx_eI-LES626RA",
+  apiKey:"AIzaSyBttBgEwTF2XTAQKjAB3SS8CnM2ZYJM5c",
   authDomain:"stj-baseball.firebaseapp.com",
   databaseURL:"https://stj-baseball-default-rtdb.asia-southeast1.firebasedatabase.app",
   projectId:"stj-baseball",
@@ -540,8 +540,6 @@ try{
 loadTeam();
 renderAll();
 </script>
-
-
 <script>
 /* =========================================================
    試合エンジン v1：既存の選手データ・保存済み編成を利用
@@ -599,31 +597,78 @@ renderAll();
     byId('matchNextPitch').disabled=mg.finished;
     if(mg.finished)showResult();
   }
-  function scoreRun(side,batterIdx){mg.scores[side]++;if(batterIdx!=null&&mg.stats[side][batterIdx])mg.stats[side][batterIdx].rbi++;}
+  function scoreRun(side,batterIdx){
+    mg.scores[side]++;
+    if(batterIdx!=null&&mg.stats[side][batterIdx])mg.stats[side][batterIdx].rbi++;
+  }
+  function checkWalkOff(){
+    // CPUは後攻。最終回以降の裏に勝ち越した時点で試合を終える。
+    if(mg.half===1&&mg.inning>=mg.max&&mg.scores[1]>mg.scores[0]){
+      mg.finished=true;
+      addLog('CPUチームがサヨナラ勝ち！試合終了です。');
+      return true;
+    }
+    return false;
+  }
   function advanceHit(bases,side,batterIdx){
     let runs=0;const next=[null,null,null];
-    for(let i=2;i>=0;i--){const runner=mg.bases[i];if(!runner)continue;const dest=i+bases;if(dest>=3){runs++;}else next[dest]=runner;}
-    if(bases===4)runs+=1;else next[bases-1]=batterIdx;
-    mg.bases=next;for(let i=0;i<runs;i++)scoreRun(side,batterIdx);return runs;
+    for(let i=2;i>=0;i--){
+      const runner=mg.bases[i];
+      if(runner===null||runner===undefined)continue;
+      const dest=i+bases;
+      if(dest>=3)runs++;else next[dest]=runner;
+    }
+    if(bases===4)runs++;
+    else next[bases-1]=batterIdx;
+    mg.bases=next;
+    for(let i=0;i<runs;i++)scoreRun(side,batterIdx);
+    checkWalkOff();
+    return runs;
   }
   function walkBatter(side,batterIdx){
-    if(mg.bases[0]){if(mg.bases[1]){if(mg.bases[2])scoreRun(side,batterIdx);mg.bases[2]=mg.bases[1];}mg.bases[1]=mg.bases[0];}
-    mg.bases[0]=batterIdx;mg.balls=0;mg.strikes=0;addLog('フォアボール！');
+    if(mg.bases[0]!==null&&mg.bases[0]!==undefined){
+      if(mg.bases[1]!==null&&mg.bases[1]!==undefined){
+        if(mg.bases[2]!==null&&mg.bases[2]!==undefined)scoreRun(side,batterIdx);
+        mg.bases[2]=mg.bases[1];
+      }
+      mg.bases[1]=mg.bases[0];
+    }
+    mg.bases[0]=batterIdx;mg.balls=0;mg.strikes=0;
+    addLog('フォアボール！');
+    checkWalkOff();
   }
   function nextBatter(side){mg.batIndex[side]=(mg.batIndex[side]+1)%6;}
   function finishAtBat(){mg.balls=0;mg.strikes=0;}
   function endHalf(){
-    mg.outs=0;mg.balls=0;mg.strikes=0;mg.bases=[null,null,null];
-    if(mg.half===0){
-      if(mg.inning>=mg.max&&mg.scores[0]>mg.scores[1]){mg.finished=true;addLog('最終回表終了時点で自チームがリード！試合終了です。');return;}
-      mg.half=1;addLog(`${mg.inning}回裏、CPUの攻撃です。`);
-    }else{
-      if(mg.inning>=mg.max&&mg.scores[0]!==mg.scores[1]){mg.finished=true;addLog('試合終了！');return;}
-      if(mg.inning>=mg.max&&mg.scores[0]===mg.scores[1]){mg.inning++;mg.extra=true;mg.bases=[5,4,null];addLog(`${mg.inning}回表、タイブレーク開始（無死一・二塁）。`);}
-      else{mg.inning++;addLog(`${mg.inning}回表、自チームの攻撃です。`);}
-      mg.half=0;
+    const endedHalf=mg.half;
+    mg.outs=0;mg.balls=0;mg.strikes=0;
+    if(endedHalf===0){
+      // 最終回表終了時に自チームがリードしていれば、後攻の攻撃は不要。
+      if(mg.inning>=mg.max&&mg.scores[0]>mg.scores[1]){
+        mg.bases=[null,null,null];mg.finished=true;
+        addLog('最終回表終了時点で自チームがリード！試合終了です。');
+        return;
+      }
+      mg.half=1;
+      mg.bases=mg.extra?[5,4,null]:[null,null,null];
+      addLog(mg.extra?`${mg.inning}回裏、タイブレーク（無死一・二塁）でCPUの攻撃です。`:`${mg.inning}回裏、CPUの攻撃です。`);
+      return;
     }
-    if(mg.half===1&&mg.inning>mg.max&&mg.scores[1]>mg.scores[0]){mg.finished=true;}
+    // 後攻の回が終わり、勝敗がついていれば終了。
+    if(mg.inning>=mg.max&&mg.scores[0]!==mg.scores[1]){
+      mg.bases=[null,null,null];mg.finished=true;
+      addLog('試合終了！');
+      return;
+    }
+    mg.inning++;
+    mg.half=0;
+    if(mg.inning>mg.max){
+      mg.extra=true;mg.bases=[5,4,null];
+      addLog(`${mg.inning}回表、タイブレーク開始（無死一・二塁）。`);
+    }else{
+      mg.bases=[null,null,null];
+      addLog(`${mg.inning}回表、自チームの攻撃です。`);
+    }
   }
   function makeOut(side,batterIdx,reason){mg.outs++;mg.stats[side][batterIdx].outs++;addLog(reason);nextBatter(side);finishAtBat();if(mg.outs>=3)endHalf();}
   function pitch(){
@@ -648,8 +693,12 @@ renderAll();
       if(roll<contact*.68){
         const power=stat(batter,'power')+mode.power;
         const hitRoll=Math.random();let bases=1;
-        if(hitRoll<clamp(.10+power*.002, .12,.34))bases=4;
-        else if(hitRoll<.43)bases=2;else if(hitRoll<.51)bases=3;
+        const homeRunRate=clamp(.025+power*.0012,.04,.16);
+        const doubleRate=clamp(.10+power*.001,.12,.25);
+        const tripleRate=.045;
+        if(hitRoll<homeRunRate)bases=4;
+        else if(hitRoll<homeRunRate+doubleRate)bases=2;
+        else if(hitRoll<homeRunRate+doubleRate+tripleRate)bases=3;
         mg.stats[side][batterIdx].ab++;mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;
         const runs=advanceHit(bases,side,batterIdx);
         addLog(`${batter.name}：${['','ヒット','二塁打','三塁打','ホームラン'][bases]}！${runs?` ${runs}点！`:''}`);
@@ -660,7 +709,8 @@ renderAll();
     }
     if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：三振！`);}
     else if(mg.balls>=4){walkBatter(side,batterIdx);nextBatter(side);}
-    if(mg.half===1&&mg.inning>=mg.max&&mg.scores[1]>mg.scores[0]&&mg.outs>=3)mg.finished=true;
+    // サヨナラ条件は安打・押し出しの直後にも確認し、3アウトまで続けない。
+    checkWalkOff();
     render();
   }
   function showResult(){
@@ -819,71 +869,59 @@ renderAll();
     boardInner.position.set(0,8,-76.2);scene.add(boardInner);
     addTextSprite('YOZEF STADIUM',0,8.2,-75.45,8.5,.8,'#f8f4dd','#173e2b',false);
   }
-function addTextSprite(text,x,y,z,width=4.5,height=.9,color='#ffffff',background='#173e2b',isPlayerLabel=true){
-  const c=document.createElement('canvas');
-  c.width=isPlayerLabel?768:512;
-  c.height=isPlayerLabel?192:128;
 
-  const ctx=c.getContext('2d');
-  const w=c.width,h=c.height;
-  const radius=isPlayerLabel?34:18;
-  const pad=isPlayerLabel?10:6;
+  function addTextSprite(text,x,y,z,width=4.5,height=.9,color='#ffffff',background='#173e2b',isPlayerLabel=true){
+    // 選手名札は大きな文字・濃い背景・縁取りで、遠くからも読めるようにする。
+    const c=document.createElement('canvas');
+    c.width=isPlayerLabel?768:512;
+    c.height=isPlayerLabel?192:128;
+    const ctx=c.getContext('2d');
+    const w=c.width,h=c.height;
+    const radius=isPlayerLabel?34:18;
+    const pad=isPlayerLabel?10:6;
+    ctx.clearRect(0,0,w,h);
+    ctx.beginPath();
+    ctx.moveTo(pad+radius,pad);
+    ctx.lineTo(w-pad-radius,pad);
+    ctx.quadraticCurveTo(w-pad,pad,w-pad,pad+radius);
+    ctx.lineTo(w-pad,h-pad-radius);
+    ctx.quadraticCurveTo(w-pad,h-pad,w-pad-radius,h-pad);
+    ctx.lineTo(pad+radius,h-pad);
+    ctx.quadraticCurveTo(pad,h-pad,pad,h-pad-radius);
+    ctx.lineTo(pad,pad+radius);
+    ctx.quadraticCurveTo(pad,pad,pad+radius,pad);
+    ctx.closePath();
+    ctx.fillStyle=background;
+    ctx.globalAlpha=isPlayerLabel?.97:.92;
+    ctx.fill();
+    ctx.globalAlpha=1;
+    ctx.lineWidth=isPlayerLabel?9:5;
+    ctx.strokeStyle=isPlayerLabel?'rgba(255,255,255,.96)':'rgba(255,255,255,.65)';
+    ctx.stroke();
+    ctx.fillStyle=color;
+    ctx.font=isPlayerLabel?'900 76px system-ui, sans-serif':'bold 54px system-ui, sans-serif';
+    ctx.textAlign='center';
+    ctx.textBaseline='middle';
+    ctx.lineJoin='round';
+    ctx.lineWidth=isPlayerLabel?11:7;
+    ctx.strokeStyle='rgba(0,0,0,.78)';
+    ctx.strokeText(text,w/2,h/2,w-70);
+    ctx.fillText(text,w/2,h/2,w-70);
 
-  ctx.clearRect(0,0,w,h);
-  ctx.beginPath();
-  ctx.roundRect(pad,pad,w-pad*2,h-pad*2,radius);
-  ctx.fillStyle=background;
-  ctx.globalAlpha=isPlayerLabel?.97:.92;
-  ctx.fill();
-  ctx.globalAlpha=1;
-
-  ctx.lineWidth=isPlayerLabel?9:5;
-  ctx.strokeStyle=isPlayerLabel?'rgba(255,255,255,.96)':'rgba(255,255,255,.65)';
-  ctx.stroke();
-
-  ctx.fillStyle=color;
-  ctx.font=isPlayerLabel?'900 76px system-ui, sans-serif':'bold 54px system-ui, sans-serif';
-  ctx.textAlign='center';
-  ctx.textBaseline='middle';
-  ctx.lineJoin='round';
-  ctx.lineWidth=isPlayerLabel?11:7;
-  ctx.strokeStyle='rgba(0,0,0,.78)';
-  ctx.strokeText(text,w/2,h/2,w-70);
-  ctx.fillText(text,w/2,h/2,w-70);
-
-  const tex=new THREE.CanvasTexture(c);
-  tex.colorSpace=THREE.SRGBColorSpace;
-  tex.anisotropy=renderer?.capabilities?.getMaxAnisotropy?.()||1;
-
-  const sprite=new THREE.Sprite(
-    new THREE.SpriteMaterial({
-      map:tex,
-      transparent:true,
-      depthTest:false,
-      depthWrite:false
-    })
-  );
-
-  if(isPlayerLabel){
-    width=8.2;
-    height=1.9;
-    y+=.65;
+    const tex=new THREE.CanvasTexture(c);
+    tex.colorSpace=THREE.SRGBColorSpace;
+    tex.anisotropy=renderer?.capabilities?.getMaxAnisotropy?.()||1;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthTest:false,depthWrite:false}));
+    // 名札は以前より大きくし、選手の頭より少し高い位置に表示する。
+    if(isPlayerLabel){width=8.2;height=1.9;y+=.65;}
+    sprite.position.set(x,y,z);
+    sprite.scale.set(width,height,1);
+    sprite.renderOrder=100;
+    if(isPlayerLabel){sprite.userData.isNameLabel=true;(playerGroup||scene).add(sprite);}else scene.add(sprite);
+    return sprite;
   }
 
-  sprite.position.set(x,y,z);
-  sprite.scale.set(width,height,1);
-  sprite.renderOrder=100;
-
-  if(isPlayerLabel){
-    sprite.userData.isNameLabel=true;
-    (playerGroup||scene).add(sprite);
-  }else{
-    scene.add(sprite);
-  }
-
-  return sprite;
-}
-
+  function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
     const group=new THREE.Group();
     const jersey=material(empty?'#9ba99e':cpu?'#e4e7e5':'#174f9a');
     const pants=material(cpu?'#d9dfdd':'#f2f3ed');
@@ -905,7 +943,7 @@ function addTextSprite(text,x,y,z,width=4.5,height=.9,color='#ffffff',background
     const brim=addMesh(new THREE.BoxGeometry(.42,.055,.23),cap,0,1.99,.22);
     addMesh(new THREE.BoxGeometry(.10,.36,.035),material('#ffffff'),0,1.13,.35);
     group.position.set(position[0],position[1],position[2]);
-    group.scale.setScalar(empty ? .86 : 1);
+    group.scale.setScalar(empty?.86:1);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
     const label=cpu?`CPU ${player.name}`:empty?'未配置':`${slotNumber}番 ${player.name}`;
@@ -1021,4 +1059,3 @@ function addTextSprite(text,x,y,z,width=4.5,height=.9,color='#ffffff',background
 
 </body>
 </html>
-  
