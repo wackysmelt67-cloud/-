@@ -308,42 +308,56 @@ const PLAYER_DATA = [
     special:[]
   },
   {
-    id:'higo', name:'肥後', cost:20, role:'速球派・強打者',
-    description:'速球を武器にする投手。打撃も高水準。',
-    stats:{contact:80,power:87,eye:75,clutch:65,speed:65,defense:70,arm:73,pitchSpeed:96,control:70,breaking:74},
-    confirmed:['contact','power'], special:[]
+    id:'higo', name:'肥後', cost:20, role:'速球特化・強打者',
+    description:'150km/hの速球を軸に、カットボールとシュートで打者を抑える速球特化型。',
+    stats:{contact:80,power:87,eye:75,clutch:65,speed:65,defense:70,arm:73,pitchSpeed:150,control:75,breaking:2},
+    pitchType:'速球特化',
+    pitchTypes:[{id:'cut',name:'カットボール',breaking:2},{id:'shoot',name:'シュート',breaking:2}],
+    confirmed:['contact','power','pitchSpeed','control'], special:[]
   },
   {
-    id:'iwano', name:'岩野', cost:20, role:'長距離砲・投手も可能',
-    description:'パワーを武器に長打を狙う。投手もできる。',
-    stats:{contact:72,power:90,eye:65,clutch:65,speed:65,defense:68,arm:76,pitchSpeed:82,control:72,breaking:68},
-    confirmed:['power'], special:[]
+    id:'iwano', name:'岩野', cost:20, role:'長距離砲・多彩な変化球型',
+    description:'パワーを武器に長打を狙う。投手時は4種類の変化球を使い分ける。',
+    stats:{contact:72,power:90,eye:65,clutch:65,speed:65,defense:68,arm:76,pitchSpeed:130,control:70,breaking:3},
+    pitchType:'多彩な変化球型',
+    pitchTypes:[{id:'slider',name:'スライダー',breaking:3},{id:'curve',name:'カーブ',breaking:2},{id:'cut',name:'カットボール',breaking:2},{id:'changeup',name:'チェンジアップ',breaking:3}],
+    confirmed:['power','pitchSpeed','control'], special:[]
   },
   {
     id:'kawamoto', name:'川本', cost:20, role:'バランス型・投手も可能',
-    description:'打撃・守備・投手能力をバランスよく備える。',
-    stats:{contact:85,power:80,eye:76,clutch:70,speed:65,defense:72,arm:68,pitchSpeed:75,control:80,breaking:70},
-    confirmed:['power'], special:[]
+    description:'140km/hの速球とスライダー・フォークを組み合わせるバランス型。',
+    stats:{contact:85,power:80,eye:76,clutch:70,speed:65,defense:72,arm:68,pitchSpeed:140,control:60,breaking:3},
+    pitchType:'速球・変化球バランス型',
+    pitchTypes:[{id:'slider',name:'スライダー',breaking:3},{id:'fork',name:'フォーク',breaking:2}],
+    confirmed:['power','pitchSpeed','control'], special:[]
   },
   {
     id:'otani', name:'大谷', cost:10, role:'守備・走力型',
-    description:'高い走力と守備範囲が持ち味。二刀流ではなく守備・走塁型。',
-    stats:{contact:70,power:60,eye:65,clutch:60,speed:95,defense:95,arm:85,pitchSpeed:30,control:25,breaking:20},
-    confirmed:['contact'], special:[]
+    description:'高い走力と守備範囲が持ち味。投手時は110km/hのストレートのみで、かなり打たれやすい。',
+    stats:{contact:70,power:60,eye:65,clutch:60,speed:95,defense:95,arm:85,pitchSpeed:110,control:40,breaking:0},
+    pitchType:'ストレートのみ',
+    pitchTypes:[],
+    confirmed:['contact','pitchSpeed','control'], special:[]
   },
   {
-    id:'wakisaka', name:'脇坂', cost:10, role:'ミート・チャンス型',
-    description:'高いミート力で安打を狙う打者。',
-    stats:{contact:90,power:65,eye:90,clutch:90,speed:65,defense:60,arm:55,pitchSpeed:30,control:35,breaking:25},
-    confirmed:['contact','power'], special:[]
+    id:'wakisaka', name:'脇坂', cost:10, role:'ミート・緩急型',
+    description:'球速差を活かし、チェンジアップなどで打者のタイミングを外す緩急型投手。',
+    stats:{contact:90,power:65,eye:90,clutch:90,speed:65,defense:60,arm:55,pitchSpeed:120,control:60,breaking:4},
+    pitchType:'緩急型',
+    pitchTypes:[{id:'slider',name:'スライダー',breaking:2},{id:'knuckleCurve',name:'ナックルカーブ',breaking:3},{id:'changeup',name:'チェンジアップ',breaking:4}],
+    confirmed:['contact','power','pitchSpeed','control'], special:[]
   },
   {
     id:'ogata', name:'尾形', cost:10, role:'覚醒・勝負強さ型',
-    description:'通常時はミート72・パワー72。覚醒すると打撃力が大きく上がる。',
-    stats:{contact:72,power:72,eye:65,clutch:70,speed:65,defense:60,arm:60,pitchSpeed:50,control:55,breaking:60},
-    confirmed:['contact','power'],
-    awakening:{contact:85,power:90,eye:75,clutch:85,speed:70,defense:65,arm:65,pitchSpeed:55,control:60,breaking:65},
-    awakeningStatus:'仮', special:['覚醒（発動条件・詳細効果は次段階で設定）']
+    description:'通常時はミート72・パワー72。投手時は多彩な握りを知るが、通常時は打たれやすい。覚醒すると投手能力も大きく上がる。',
+    stats:{contact:72,power:72,eye:65,clutch:70,speed:65,defense:60,arm:60,pitchSpeed:120,control:50,breaking:2},
+    pitchType:'多彩な変化球型',
+    pitchTypes:[{id:'slider',name:'スライダー',breaking:2},{id:'curve',name:'カーブ',breaking:2},{id:'fork',name:'フォーク',breaking:1},{id:'shoot',name:'シュート',breaking:1}],
+    confirmed:['contact','power','pitchSpeed','control'],
+    awakening:{contact:85,power:90,eye:75,clutch:85,speed:70,defense:65,arm:65,pitchSpeed:145,control:70,breaking:4},
+    awakeningPitchType:'多彩な変化球型',
+    awakeningPitchTypes:[{id:'slider',name:'スライダー',breaking:4},{id:'curve',name:'カーブ',breaking:3},{id:'fork',name:'フォーク',breaking:3},{id:'shoot',name:'シュート',breaking:2}],
+    awakeningStatus:'確定', special:['覚醒（発動条件・詳細効果は次段階で設定）']
   },
   {
     id:'yamazoe', name:'山添', cost:0, role:'オールG',
@@ -411,15 +425,16 @@ function renderPlayerCards(){
 function renderPlayerDetail(player){
   const s=player.stats;
   const stat=(label,key,suffix='')=>`<div class="stat-line"><span>${label}</span><b>${statText(s[key],player)}${suffix}</b></div>`;
-  const awakening=player.awakening?`<div class="detail-group"><h4>覚醒時（${player.awakeningStatus||'仮'}）</h4>${Object.entries({ミート:'contact',パワー:'power',選球眼:'eye',チャンス:'clutch'}).map(([label,key])=>`<div class="stat-line"><span>${label}</span><b>${player.awakening[key]}</b></div>`).join('')}</div>`:'';
+  const pitchList=(types)=>types?.length?types.map(t=>`<div class="stat-line"><span>${escapeHtml(t.name)}</span><b>変化量 ${t.breaking}</b></div>`).join(''):'<div class="stat-line"><span>変化球</span><b>なし</b></div>';
+  const awakening=player.awakening?`<div class="detail-group"><h4>覚醒時（${player.awakeningStatus||'仮'}）</h4>${Object.entries({ミート:'contact',パワー:'power',選球眼:'eye',チャンス:'clutch'}).map(([label,key])=>`<div class="stat-line"><span>${label}</span><b>${player.awakening[key]}</b></div>`).join('')}<div class="stat-line"><span>球速</span><b>${player.awakening.pitchSpeed} km/h</b></div><div class="stat-line"><span>制球</span><b>${player.awakening.control}</b></div><div class="stat-line"><span>投手タイプ</span><b>${escapeHtml(player.awakeningPitchType||player.pitchType||'')}</b></div>${pitchList(player.awakeningPitchTypes)}</div>`:'';
   return `<div class="small"><strong>${escapeHtml(player.description)}</strong></div>
     <div class="detail-grid">
       <div class="detail-group"><h4>打撃</h4>${stat('ミート','contact')}${stat('パワー','power')}${stat('選球眼','eye')}${stat('チャンス','clutch')}</div>
       <div class="detail-group"><h4>走塁・守備</h4>${stat('走力','speed')}${stat('守備力','defense')}${stat('肩力','arm')}</div>
-      <div class="detail-group"><h4>投手</h4>${stat('球速','pitchSpeed',' km/h')}${stat('制球','control')}${stat('変化量','breaking')}</div>
+      <div class="detail-group"><h4>通常時の投手能力</h4>${stat('球速','pitchSpeed',' km/h')}${stat('制球','control')}${player.pitchType?`<div class="stat-line"><span>投手タイプ</span><b>${escapeHtml(player.pitchType)}</b></div>`:''}${pitchList(player.pitchTypes)}</div>
       ${awakening}
     </div>
-    <p class="note">数値の確定状態は選手名鑑で確認できます。特殊能力の詳しい発動条件・効果は次の実装段階で登録します。</p>`;
+    <p class="note">変化球の変化量は球種ごとに管理しています。覚醒時の投手能力は通常時とは別枠です。</p>`;
 }
 function renderRoster(){
   const list=$('rosterList');
@@ -494,7 +509,7 @@ function renderPlayerTable(){
     const value=(key)=>p.grade==='G'?'G':`${s[key]}${isConfirmed(p,key)?'':'*'}`;
     return `<tr><td><strong>${escapeHtml(p.name)}</strong><br><span class="muted small">${escapeHtml(p.role)}</span></td><td>${p.cost}</td><td>${value('contact')}</td><td>${value('power')}</td><td>${value('eye')}</td><td>${value('speed')}</td><td>${value('defense')}</td><td>${value('arm')}</td></tr>`;
   }).join('');
-  $('allPlayerDetails').innerHTML=PLAYER_DATA.map(p=>`<div class="player-detail"><strong>${escapeHtml(p.name)}</strong> <span class="role-tag">コスト ${p.cost}</span><p class="muted small">${escapeHtml(p.description)}</p><div class="small">投手能力：球速 ${p.stats.pitchSpeed} km/h / 制球 ${p.grade==='G'?'G':p.stats.control} / 変化量 ${p.grade==='G'?'G':p.stats.breaking}${p.awakening?`<br>覚醒時（仮）：ミート ${p.awakening.contact}・パワー ${p.awakening.power}`:''}</div></div>`).join('');
+  $('allPlayerDetails').innerHTML=PLAYER_DATA.map(p=>`<div class="player-detail"><strong>${escapeHtml(p.name)}</strong> <span class="role-tag">コスト ${p.cost}</span><p class="muted small">${escapeHtml(p.description)}</p><div class="small">通常時投手能力：球速 ${p.stats.pitchSpeed} km/h / 制球 ${p.grade==='G'?'G':p.stats.control}${p.pitchType?` / ${escapeHtml(p.pitchType)}`:''}${p.pitchTypes?.length?`<br>${p.pitchTypes.map(t=>`${escapeHtml(t.name)} ${t.breaking}`).join('・')}`:'<br>変化球なし'}${p.awakening?`<br>覚醒時投手能力：球速 ${p.awakening.pitchSpeed} km/h / 制球 ${p.awakening.control} / ${p.awakeningPitchTypes.map(t=>`${escapeHtml(t.name)} ${t.breaking}`).join('・')}`:''}</div></div>`).join('');
 }
 function escapeHtml(value){return String(value).replace(/[&<>"']/g,ch=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));}
 function saveTeam(){
@@ -563,7 +578,7 @@ renderAll();
   const byId=id=>document.getElementById(id);
   const $match=byId;
   let mg=null;
-  const names={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク'};
+  const names={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク',cut:'カットボール',shoot:'シュート',changeup:'チェンジアップ',knuckleCurve:'ナックルカーブ'};
   const modes={normal:{label:'通常',contact:0,power:0,patience:0},contact:{label:'ミート重視',contact:15,power:-7,patience:0},power:{label:'強振',contact:-13,power:18,patience:-3},patient:{label:'慎重',contact:-3,power:-4,patience:15},aggressive:{label:'積極',contact:4,power:3,patience:-10}};
   function roster(){return window.yosephCurrentTeam?.()||[];}
   function player(id){return window.yosephGetPlayer?.(id)||{id:'cpu',name:'CPU',stats:{contact:55,power:55,eye:55,clutch:50,speed:50,defense:50,arm:50,pitchSpeed:120,control:55,breaking:50}};}
@@ -603,12 +618,21 @@ renderAll();
     const grade=p.grade==='G';
     const velocity=Number(st.pitchSpeed??0);
     const control=grade?'G':(st.control??'—');
-    const breaking=grade?'G':(st.breaking??'—');
-    box.innerHTML=`<div class="pitcher-ability-title">現在の投手：${escapeHtml(p.name)}</div>
+    const types=p.pitchTypes||[];
+    const typeText=types.length?types.map(t=>`${escapeHtml(t.name)} ${t.breaking}`).join('・'):'変化球なし';
+    const sel=byId('matchPitchType');
+    if(sel){
+      const previous=sel.value;
+      const options=[{id:'fast',name:'ストレート'},...types];
+      sel.innerHTML=options.map(t=>`<option value="${t.id}">${escapeHtml(t.name)}${t.id==='fast'?'':'（変化量 '+t.breaking+'）'}</option>`).join('');
+      if(options.some(t=>t.id===previous))sel.value=previous;
+      else sel.value='fast';
+    }
+    box.innerHTML=`<div class="pitcher-ability-title">現在の投手：${escapeHtml(p.name)}${p.pitchType?`（${escapeHtml(p.pitchType)}）`:''}</div>
       <div class="pitcher-ability-values">
         <span>球速：${velocity} km/h</span>
         <span>制球：${control}</span>
-        <span>変化量：${breaking}</span>
+        <span>持ち球：${typeText}</span>
       </div>`;
   }
   function initGame(){
@@ -726,9 +750,11 @@ renderAll();
     else if(!inZone&&swings){mg.strikes++;addLog('ボール球に手を出した！');}
     else{
       const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
-      const pitchPenalty={fast:4,curve:breaking*.08,slider:breaking*.09,fork:breaking*.1}[pitchType]||0;
+      const selectedPitch=(pitcher.pitchTypes||[]).find(t=>t.id===pitchType);
+      const pitchBreak=pitchType==='fast'?0:Number(selectedPitch?.breaking??breaking);
+      const pitchPenalty=pitchType==='fast'?4:pitchBreak*.1;
       const speedPenalty=(stat(pitcher,'pitchSpeed',120)-120)*.0015;
-      const contact=clamp(.31+(stat(batter,'contact')-stat(pitcher,'breaking'))*.0022+mode.contact*.003-coursePenalty*.003-pitchPenalty*.002-speedPenalty,.12,.78);
+      const contact=clamp(.31+(stat(batter,'contact')-pitchBreak)*.0022+mode.contact*.003-coursePenalty*.003-pitchPenalty*.002-speedPenalty,.12,.78);
       const roll=Math.random();
       if(roll<contact*.68){
         const power=stat(batter,'power')+mode.power;
@@ -763,7 +789,7 @@ renderAll();
   byId('matchStart').addEventListener('click',initGame);
   byId('matchReset').addEventListener('click',()=>{mg=null;byId('matchResult').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
   byId('matchNextPitch').addEventListener('click',pitch);
-  byId('matchPitcher').addEventListener('change',renderPitcherAbility);
+  byId('matchPitcher').addEventListener('change',()=>{if(mg)mg.pitcherIndex=Number(byId('matchPitcher').value||0);renderPitcherAbility();});
   document.querySelectorAll('.nav button').forEach(btn=>btn.addEventListener('click',()=>{if(btn.dataset.view==='matchView')refreshPitcherOptions();}));
   refreshPitcherOptions();
 })();
