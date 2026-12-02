@@ -816,7 +816,7 @@ renderAll();
       else if(animation.type==='swing')await window.playBatterSwing?.();
       else if(animation.type==='fielding'){
         if(p.kind==='hit'||p.kind==='grounder')playBatContactSound(p.kind==='grounder'?'grounder':p.bases===4?'homer':p.bases>=2?'line':'fly');
-        await window.playFieldingAnimation?.({bases:p.bases,half:p.half,kind:p.kind,direction:p.direction,outcome:p.outcome});
+        await window.playFieldingAnimation?.({bases:p.bases,half:p.half,kind:p.kind,direction:p.direction,trajectory:p.trajectory,outcome:p.outcome});
       }
       else if(animation.type==='running')await window.playRunningAnimation?.({half:p.half,bases:p.bases,oldBases:p.oldBases});
     }catch(e){console.warn('ゲスト側の演出再生に失敗しました',e);}
@@ -944,7 +944,7 @@ renderAll();
     crowdCheerTimer=setInterval(()=>{if(!stadiumAudioEnabled)return;const b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*2.2),ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=b;f.type='bandpass';f.frequency.value=1450;f.Q.value=.7;const now=ctx.currentTime;g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.13,now+.28);g.gain.exponentialRampToValueAtTime(.0001,now+2.1);src.connect(f);f.connect(g);g.connect(stadiumMasterGain);src.start(now);src.stop(now+2.2);},12500);
   }
   function stopStadiumAudio(){if(crowdCheerTimer){clearInterval(crowdCheerTimer);crowdCheerTimer=null;}stadiumAudioSources.forEach(node=>{try{node.stop();node.disconnect();}catch(e){}});stadiumAudioSources=[];stadiumAudioStarted=false;}
-  function setStadiumAudioEnabled(enabled){stadiumAudioEnabled=enabled;prepareHitAudio();if(stadiumMasterGain)stadiumMasterGain.gain.setTargetAtTime(enabled?.72:0,hitAudioContext.currentTime,.06);const btn=byId('stadiumAudioToggle');if(btn)btn.textContent=enabled?'球場音声：ON':'球場音声：OFF';if(enabled)startStadiumAudio();else stopStadiumAudio();}
+  function setStadiumAudioEnabled(enabled){stadiumAudioEnabled=enabled;prepareHitAudio();if(stadiumMasterGain)stadiumMasterGain.gain.setTargetAtTime(enabled ? .72 : 0,hitAudioContext.currentTime,.06);const btn=byId('stadiumAudioToggle');if(btn)btn.textContent=enabled?'球場音声：ON':'球場音声：OFF';if(enabled)startStadiumAudio();else stopStadiumAudio();}
   
   function prepareHitAudio(){
     try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;hitAudioContext=hitAudioContext||new AudioContextClass();if(!stadiumMasterGain){stadiumMasterGain=hitAudioContext.createGain();stadiumMasterGain.gain.value=stadiumAudioEnabled ? .72 : 0;stadiumMasterGain.connect(hitAudioContext.destination);}if(hitAudioContext.state==='suspended')hitAudioContext.resume();}catch(e){console.warn('音声の準備に失敗しました',e);}
@@ -1160,8 +1160,9 @@ renderAll();
         const power=stat(batter,'power')+mode.power;
         const hitRoll=Math.random();let bases=1;
         // ゴロ性の打球はホームラン抽選から除外し、低い打球として転がす。
-        const grounderHit=hitRoll<.42;
-        const flyHitRoll=(hitRoll-.42)/.58;
+        const grounderHit=hitRoll<.34;
+        const flyHitRoll=(hitRoll-.34)/.66;
+        const trajectory=bases===4?'homer':hitRoll<.66?'line':'fly';
         const homeRunRate=clamp(.045+power*.0015,.06,.20);
         const doubleRate=clamp(.15+power*.0012,.17,.30);
         const tripleRate=.045;
@@ -1177,8 +1178,8 @@ renderAll();
         const runs=advanceHit(bases,side,batterIdx);
         const direction=Math.floor(Math.random()*6);
         const fieldingKind=grounderHit?'grounder':'hit';
-        publishOnlineAnimation('fielding',{bases,half:side,kind:fieldingKind,direction,outcome:grounderHit?'safe':undefined});
-        const fielderName=await (window.playFieldingAnimation?.({bases,half:side,kind:fieldingKind,direction,outcome:grounderHit?'safe':undefined})||Promise.resolve('守備選手'));
+        publishOnlineAnimation('fielding',{bases,half:side,kind:fieldingKind,direction,trajectory,outcome:grounderHit?'safe':undefined});
+        const fielderName=await (window.playFieldingAnimation?.({bases,half:side,kind:fieldingKind,direction,trajectory,outcome:grounderHit?'safe':undefined})||Promise.resolve('守備選手'));
         const hitName=['','ヒット','ツーベース','スリーベース','ホームラン'][bases];
         const basesLoaded=oldBases.every(r=>r!==null&&r!==undefined);
         const leadoff=batterIdx===mg.inningStartBatIndex[side]&&mg.outs===0&&oldBases.every(r=>r===null||r===undefined);
@@ -1204,13 +1205,16 @@ renderAll();
       }else if(roll<contact*.82+.12){
         mg.strikes=Math.min(2,mg.strikes+1);showPlayCall('ファウル！');addLog('ファウル。');
       }else{
-        const grounder=Math.random()<.72,direction=Math.floor(Math.random()*6),fine=Math.random()<.22;
+        const grounder=Math.random()<.52,direction=Math.floor(Math.random()*6),fine=Math.random()<.22;
+        const trajectory=grounder?'grounder':Math.random()<.58?'line':'fly';
         const fieldingTeam=mg.teams[side===0?1:0]||[];
         const averageDefense=fieldingTeam.length?fieldingTeam.reduce((sum,slot)=>sum+stat(player(slot.playerId),'defense'),0)/fieldingTeam.length:50;
         const outChance=clamp(.78+(averageDefense-50)*.003-(stat(batter,'speed')-50)*.004,.55,.94);
         const grounderOut=Math.random()<outChance,kind=grounder?'grounder':'out';
-        publishOnlineAnimation('fielding',{bases:1,half:side,kind,direction,outcome:grounderOut?'out':'safe'});
-        const fielderName=await (window.playFieldingAnimation?.({bases:1,half:side,kind,direction,outcome:grounderOut?'out':'safe'})||Promise.resolve('守備選手'));
+        const catchFailed=!grounder&&!fine&&Math.random()<clamp((1-outChance)*.45,.025,.12);
+        const fieldOutcome=grounder?(grounderOut?'out':'safe'):(catchFailed?'error':'out');
+        publishOnlineAnimation('fielding',{bases:1,half:side,kind,direction,trajectory,outcome:fieldOutcome});
+        const fielderName=await (window.playFieldingAnimation?.({bases:1,half:side,kind,direction,trajectory,outcome:fieldOutcome})||Promise.resolve('守備選手'));
         mg.stats[side][batterIdx].ab++;
         if(grounder){
           if(grounderOut){
