@@ -1913,7 +1913,7 @@ renderAll();
     }
     camera.updateProjectionMatrix();
   };
-  window.playFieldingAnimation=function({bases=1,half=0,kind='hit',direction=0,outcome='out'}={}){
+  window.playFieldingAnimation=function({bases=1,half=0,kind='hit',direction=0,trajectory='fly',outcome='out'}={}){
     const fielders=fielderModels[half===0?1:0]||[];
     if(!stadiumReady||!fielders.length)return Promise.resolve();
     const hitTargets=[[0,.25,9],[12,.25,8],[-12,.25,8],[23,.35,-9],[-23,.35,-9],[0,.5,-35]];
@@ -1921,6 +1921,14 @@ renderAll();
     const targetPoint=((kind==='out'||kind==='grounder')?outTargets:hitTargets)[Math.max(0,Math.min(5,direction))];
     const destination=new THREE.Vector3(...targetPoint);
     const isHomeRun=kind==='hit'&&bases===4;
+    const isGroundBall=kind==='grounder'||trajectory==='grounder';
+    let homerSpotlight=null,homerLight=null;
+    if(isHomeRun){
+      const comic=document.getElementById('homerunComic');if(comic){comic.classList.remove('show');void comic.offsetWidth;comic.classList.add('show');setTimeout(()=>comic.classList.remove('show'),2450);}
+      const standZ=destination.z-24;
+      homerSpotlight=new THREE.Mesh(new THREE.CylinderGeometry(.7,7.2,38,18,1,true),new THREE.MeshBasicMaterial({color:0xffe17b,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));homerSpotlight.position.set(destination.x,19,standZ);homerSpotlight.renderOrder=90;scene.add(homerSpotlight);
+      homerLight=new THREE.PointLight(0xffd86b,5,58,2);homerLight.position.set(destination.x,25,standZ);scene.add(homerLight);
+    }
     const primary=fielders.map(model=>({model,distance:model.position.distanceTo(destination)}))
       .filter(entry=>entry.model.visible).sort((a,b)=>a.distance-b.distance)[0];
     if(!primary)return Promise.resolve();
@@ -1931,36 +1939,38 @@ renderAll();
     const leftHome=arms?.left.rotation.clone(),rightHome=arms?.right.rotation.clone(),torsoHome=torso?.rotation.clone();
     const destinationGround=destination.clone();destinationGround.y=0;
     let sweatMark=null;
-    if(kind==='grounder'&&outcome==='safe'){
+    if(outcome==='error'){
       const iconCanvas=document.createElement('canvas');iconCanvas.width=128;iconCanvas.height=128;const iconCtx=iconCanvas.getContext('2d');
       iconCtx.clearRect(0,0,128,128);iconCtx.font='96px system-ui, sans-serif';iconCtx.textAlign='center';iconCtx.textBaseline='middle';iconCtx.fillText('💦',64,66);
       const iconTexture=new THREE.CanvasTexture(iconCanvas);iconTexture.colorSpace=THREE.SRGBColorSpace;
       sweatMark=new THREE.Sprite(new THREE.SpriteMaterial({map:iconTexture,transparent:true,depthTest:false,depthWrite:false}));
-      sweatMark.scale.set(1.25,1.25,1);model.add(sweatMark);sweatMark.position.set(0,3.15,0);sweatMark.renderOrder=110;sweatMark.visible=true;
+      sweatMark.scale.set(1.25,1.25,1);model.add(sweatMark);sweatMark.position.set(0,3.15,0);sweatMark.renderOrder=110;sweatMark.visible=false;
     }
     const ballMat=new THREE.MeshStandardMaterial({color:0xfff4a8,emissive:0xff8a00,emissiveIntensity:1.15,roughness:.32});
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,18,14),ballMat);ball.castShadow=true;scene.add(ball);
     const startBall=new THREE.Vector3(0,1.45,36),start=performance.now(),duration=isHomeRun?4200:3600;
     const travelDirection=destination.clone().sub(startBall).normalize();
     const followOffset=travelDirection.clone().multiplyScalar(-18);followOffset.y=10;
-    let hitTrailCurve=null,beyond=null;
-    if(kind==='hit'){
-      const flightDir=destination.clone().sub(startBall).normalize();
-      beyond=destination.clone().add(flightDir.multiplyScalar(isHomeRun?58:9));
+    let hitTrailCurve=null,beyond=null,outCurve=null;
+    if(kind==='hit'&&!isGroundBall){
+      const flightDir=destination.clone().sub(startBall).normalize();beyond=destination.clone().add(flightDir.multiplyScalar(isHomeRun?58:9));
       const trajectoryPoints=isHomeRun?[
-        startBall.clone(),
-        new THREE.Vector3(destination.x*.38,13,destination.z*.42+startBall.z*.58),
-        new THREE.Vector3(destination.x*.72,23,destination.z*.72+startBall.z*.28),
-        new THREE.Vector3(beyond.x,8,beyond.z),
+        startBall.clone(),new THREE.Vector3(destination.x*.38,13,destination.z*.42+startBall.z*.58),
+        new THREE.Vector3(destination.x*.72,23,destination.z*.72+startBall.z*.28),new THREE.Vector3(beyond.x,8,beyond.z),
         new THREE.Vector3(beyond.x,1.2,beyond.z-12)
+      ]:trajectory==='fly'?[
+        startBall.clone(),new THREE.Vector3(destination.x*.28,11,destination.z*.35+startBall.z*.65),
+        new THREE.Vector3(destination.x*.72,8,destination.z*.72+startBall.z*.28),new THREE.Vector3(beyond.x,1.2,beyond.z)
       ]:[
-        startBall.clone(),
-        new THREE.Vector3(destination.x*.42,4.2,destination.z*.58),
-        new THREE.Vector3(destination.x,3.2,destination.z),
-        new THREE.Vector3(beyond.x,.28,beyond.z)
+        startBall.clone(),new THREE.Vector3(destination.x*.35,4.6,destination.z*.45+startBall.z*.55),
+        new THREE.Vector3(destination.x*.78,3.2,destination.z*.78+startBall.z*.22),new THREE.Vector3(beyond.x,.45,beyond.z)
       ];
       hitTrailCurve=new THREE.CatmullRomCurve3(trajectoryPoints);
     }
+    if(kind==='out'&&(trajectory==='fly'||trajectory==='line'))outCurve=new THREE.CatmullRomCurve3([
+      startBall.clone(),new THREE.Vector3(destination.x*.3,trajectory==='fly'?13:5,destination.z*.35+startBall.z*.65),
+      new THREE.Vector3(destination.x*.72,trajectory==='fly'?10:3.2,destination.z*.72+startBall.z*.28),new THREE.Vector3(destination.x,1.2,destination.z)
+    ]);
     return new Promise(resolve=>{
       function frame(now){
         const t=Math.min(1,(now-start)/duration);
@@ -1974,7 +1984,7 @@ renderAll();
         if(isHomeRun){
           // ホームランは打球判定と一致させ、フェンスを越えてスタンド奥へ飛ぶ高い放物線で描く。
           ball.position.copy(hitTrailCurve.getPoint(t));
-        }else if(kind==='grounder'){
+        }else if(isGroundBall){
           // ゴロ：アウトなら捕球して一塁送球、安打なら捕り損ねて低く抜ける。
           const groundStart=new THREE.Vector3(0,.32,36),groundEnd=destinationGround.clone();groundEnd.y=.24;
           if(outcome==='safe'){
@@ -1997,11 +2007,15 @@ renderAll();
           }else{
             ball.position.set(12,.72,24);
           }
+        }else if(kind==='out'&&outCurve&&t<.62){
+          ball.position.copy(outCurve.getPoint(t/.62));
         }else if(t<.62){
           ball.position.lerpVectors(startBall,new THREE.Vector3(destination.x,1.05,destination.z),runEase);
           ball.position.y+=Math.sin(runT*Math.PI)*2.15;
+        }else if(kind==='hit'&&hitTrailCurve&&trajectory==='fly'){
+          ball.position.copy(hitTrailCurve.getPoint(t));
         }else if(kind==='hit'){
-          // ヒットは野手の前を打球が抜ける。グラブに吸着させず、奥へ転がる動きにする。
+          // ライナーは低く速い軌道で野手の前を抜ける。
           const passT=Math.min(1,(t-.62)/.38),passEase=passT*passT*(3-2*passT);
           ball.position.lerpVectors(new THREE.Vector3(destination.x,1.05,destination.z),new THREE.Vector3(beyond.x,.28,beyond.z),passEase);
           ball.position.y+=Math.sin(passT*Math.PI)*.55;
@@ -2016,6 +2030,7 @@ renderAll();
           cameraTarget.y=Math.max(1.5,ball.position.y*.45+2);
           camera.lookAt(cameraTarget);
         }
+        if(sweatMark)sweatMark.visible=outcome==='error'&&t>.48&&t<.82;
         const recover=Math.max(0,(t-.78)/.22);
         if(recover>0){
           const e=recover*recover*(3-2*recover);
@@ -2030,6 +2045,7 @@ renderAll();
           if(torso&&torsoHome)torso.rotation.copy(torsoHome);
           scene.remove(ball);ball.geometry.dispose();ballMat.dispose();
           if(sweatMark){model.remove(sweatMark);sweatMark.material?.map?.dispose();sweatMark.material?.dispose();}
+          if(homerSpotlight){scene.remove(homerSpotlight);homerSpotlight.geometry.dispose();homerSpotlight.material.dispose();}if(homerLight)scene.remove(homerLight);
           window.setMatchCameraMode?.('pitch');
           resolve(model.userData.nameTagText||'守備選手');
         }
