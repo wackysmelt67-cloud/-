@@ -760,11 +760,30 @@ renderAll();
   let online={mode:'offline',code:null,roomRef:null,roomData:null,hostName:'',guestName:'',uid:null,lastStateAt:0,lastAnimationSeq:0};
   let onlineListener=null;
   let onlineAnimationSeq=Date.now();
+  let guestAnimationQueue=[];
+  let guestAnimationBusy=false;
   function publishOnlineAnimation(type,payload={}){
     if(online.mode!=='host'||!online.roomRef)return;
     onlineAnimationSeq=Math.max(Date.now(),onlineAnimationSeq+1);
     online.roomRef.child('animation').set({seq:onlineAnimationSeq,type,payload,at:Date.now()})
       .catch(e=>onlineStatus('演出同期エラー：'+e.message,true));
+  }
+  function queueGuestOnlineAnimation(animation){
+    if(online.mode!=='guest'||!animation?.type)return;
+    guestAnimationQueue.push(animation);
+    if(guestAnimationBusy)return;
+    guestAnimationBusy=true;
+    (async()=>{
+      try{
+        while(guestAnimationQueue.length){
+          const next=guestAnimationQueue.shift();
+          await playGuestOnlineAnimation(next);
+        }
+      }finally{
+        guestAnimationBusy=false;
+        if(guestAnimationQueue.length)queueGuestOnlineAnimation(guestAnimationQueue.shift());
+      }
+    })();
   }
   async function playGuestOnlineAnimation(animation){
     if(online.mode!=='guest'||!animation?.type)return;
@@ -903,7 +922,7 @@ renderAll();
     byId('matchBases').innerHTML=[1,2,0].map(i=>`<div class="base-cell">${['一塁','二塁','三塁'][i]} ${mg.bases[i]?'●':'◇'}</div>`).join('');
     const occupied=mg.bases.map((runner,i)=>runner!==null&&runner!==undefined?['一塁','二塁','三塁'][i]:null).filter(Boolean);
     byId('matchLiveHud').innerHTML=`<div class="live-count"><b>B ${mg.balls}</b><b>S ${mg.strikes}</b><b>O ${mg.outs}</b></div><div class="live-bases">走者：${occupied.length?occupied.join('・'):'なし'}</div>`;
-    window.syncMatchScene?.(mg.half,mg.bases,mg.teams[mg.half][mg.batIndex[mg.half]%6]?.playerId);
+    if(!(online.mode==='guest'&&guestAnimationBusy))window.syncMatchScene?.(mg.half,mg.bases,mg.teams[mg.half][mg.batIndex[mg.half]%6]?.playerId);
     byId('matchNextPitch').disabled=mg.finished||!mg.paused||online.mode==='guest';
     byId('matchPause').disabled=mg.finished||mg.paused||online.mode==='guest';
     byId('matchResume').disabled=mg.finished||!mg.paused||online.mode==='guest';
@@ -1153,10 +1172,6 @@ renderAll();
       }else{
         onlineStatus('ルームコード：'+online.code+' ／ '+online.hostName+' のルームに参加中です。ホストが試合を開始します。');
       }
-      if(online.mode==='guest'&&data.animation&&Number(data.animation.seq)>online.lastAnimationSeq){
-        online.lastAnimationSeq=Number(data.animation.seq);
-        playGuestOnlineAnimation(data.animation);
-      }
       if(online.mode==='guest'&&!data.state&&(data.status==='ready'||data.status==='waiting')){
         if(mg){stopAuto();mg=null;leaveMatchStageMode();byId('matchResult').classList.add('hidden');byId('matchStatus').textContent='ホストが試合を開始するまで待っています。';}
       }
@@ -1171,10 +1186,15 @@ renderAll();
         if(mg.currentPitchCourse)byId('matchPitchCourse').value=mg.currentPitchCourse;
         if(mg.currentBatMode)byId('matchBatMode').value=mg.currentBatMode;
         enterMatchStageMode();
+        requestAnimationFrame(()=>window.showStadium?.());
         byId('matchLog').innerHTML=(mg.logs||[]).map(x=>'<div>'+escapeHtml(x)+'</div>').join('');
         const recentLog=mg.logs?.[0];
         if(recentLog&&recentLog!==online.lastPlayLog){showPlayCall(recentLog);online.lastPlayLog=recentLog;}
         render();
+      }
+      if(online.mode==='guest'&&data.animation&&Number(data.animation.seq)>online.lastAnimationSeq){
+        online.lastAnimationSeq=Number(data.animation.seq);
+        queueGuestOnlineAnimation(data.animation);
       }
       updateOnlineControls();
     };
