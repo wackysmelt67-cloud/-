@@ -276,6 +276,13 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
   #matchView.match-playing.match-active .live-count{gap:5px!important;font-size:.76rem!important}
 }
 .online-lobby{margin:12px 0;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f5f8f6}.online-lobby>strong{display:block;margin-bottom:8px}.online-lobby-row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.online-lobby-row input{flex:1;min-width:145px;border:1px solid var(--line);border-radius:10px;padding:10px 12px;font-weight:800;letter-spacing:.12em;text-transform:uppercase}.online-lobby-row button:disabled{opacity:.45}.online-room-status{margin-top:8px;font-size:.9rem;font-weight:700;line-height:1.5}.online-room-status.warn{color:#875514}
+/* 打撃結果の表示枠を縮小して、球場と打球を見やすくする */
+.play-call-banner{padding:9px 16px;border-width:2px;border-radius:12px;font-size:clamp(1.35rem,4.5vw,2.35rem);max-width:88vw;white-space:normal;line-height:1.25}
+#matchView.match-playing.match-active .play-call-banner{top:39%;max-width:82vw}
+#matchView.match-playing.match-active #matchDecisionPanel{width:min(86%,440px);padding:9px 11px;max-height:min(30dvh,220px);font-size:.88rem}
+#matchView.match-playing.match-active #matchDecisionPanel p{font-size:.82rem;line-height:1.4}
+#matchView.match-playing.match-active .match-tactics-controls .field[data-role-hidden="true"]{display:none!important}
+.online-decision-grid [data-role-hidden="true"]{display:none!important}
 </style>
 </head>
 <body>
@@ -905,10 +912,12 @@ renderAll();
     mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],inningStartBatIndex:[0,0],teams:[team,opponent],teamNames:namesForMatch,pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false,online:online.mode==='host'};
     mg.teams.forEach((t,side)=>t.forEach((s,i)=>{mg.stats[side][i]={ab:0,h:0,hr:0,rbi:0,outs:0,pitches:0};}));
     enterMatchStageMode();
+    window.setMatchCameraMode?.('pitch');
     byId('matchUserName').textContent=namesForMatch[0];byId('matchCpuName').textContent=namesForMatch[1];
     if(online.mode==='host'&&online.roomRef)online.roomRef.update({status:'playing'}).catch(e=>onlineStatus('試合開始の同期に失敗：'+e.message));
     byId('matchResult').classList.add('hidden');
     addLog('プレイボール！');
+    showPlayCall('プレイボール！');
     byId('matchStatus').textContent='試合は自動進行中です。重要場面では自動停止します。';byId('matchStatus').className='match-status';
     render();startAuto();
   }
@@ -917,6 +926,19 @@ renderAll();
     const el=byId('playCallBanner');if(!el)return;
     clearTimeout(playCallTimer);el.textContent=text;el.className='play-call-banner show'+(type?' '+type:'');
     playCallTimer=setTimeout(()=>{el.className='play-call-banner';},2400);
+  }
+  let hitAudioContext=null;
+  function playBatContactSound(kind='fly'){
+    try{
+      const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
+      hitAudioContext=hitAudioContext||new AudioContextClass();if(hitAudioContext.state==='suspended')hitAudioContext.resume();
+      const ctx=hitAudioContext,now=ctx.currentTime;
+      const profiles={grounder:{freq:125,duration:.11,noise:.16},line:{freq:205,duration:.15,noise:.30},fly:{freq:165,duration:.19,noise:.34},homer:{freq:92,duration:.32,noise:.55}},p=profiles[kind]||profiles.fly;
+      const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='triangle';osc.frequency.setValueAtTime(p.freq,now);osc.frequency.exponentialRampToValueAtTime(Math.max(35,p.freq*.48),now+p.duration);
+      gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.42,now+.008);gain.gain.exponentialRampToValueAtTime(.0001,now+p.duration);osc.connect(gain);gain.connect(ctx.destination);osc.start(now);osc.stop(now+p.duration);
+      const buffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*p.duration),ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*(1-i/data.length);
+      const noise=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),ng=ctx.createGain();noise.buffer=buffer;filter.type='highpass';filter.frequency.value=kind==='grounder'?500:1200;ng.gain.setValueAtTime(p.noise,now);ng.gain.exponentialRampToValueAtTime(.0001,now+p.duration);noise.connect(filter);filter.connect(ng);ng.connect(ctx.destination);noise.start(now);noise.stop(now+p.duration);
+    }catch(e){console.warn('打撃音を再生できませんでした',e);}
   }
   function addLog(msg){if(!mg)return;mg.logs.unshift(msg);mg.logs=mg.logs.slice(0,35);byId('matchLog').innerHTML=mg.logs.map(x=>`<div>${escapeHtml(x)}</div>`).join('');}
   function currentBatter(side=mg.half){const idx=mg.batIndex[side]%6;return {idx,p:player(mg.teams[side][idx].playerId)};}
@@ -1127,6 +1149,7 @@ renderAll();
           else if(flyHitRoll<homeRunRate+doubleRate)bases=2;
           else if(flyHitRoll<homeRunRate+doubleRate+tripleRate)bases=3;
         }
+        playBatContactSound(grounderHit?'grounder':bases===4?'homer':bases===2||bases===3?'line':'fly');
         const fieldingError=bases===1&&Math.random()<.06;
         mg.stats[side][batterIdx].ab++;if(!fieldingError){mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;}
         const oldBases=mg.bases.slice();
@@ -1206,6 +1229,11 @@ renderAll();
   }
 
   function renderOnlineDecisionControls(){
+    const ownSide=online.mode==='host'?0:online.mode==='guest'?1:0;
+    const userIsBatting=mg&&mg.half===ownSide;
+    const tactics=byId('matchTacticsControls');
+    if(tactics){const fields=[...tactics.querySelectorAll('.field')];fields.forEach((field,index)=>field.dataset.roleHidden=String(mg?((index===0)!==userIsBatting):false));}
+
     const box=byId('onlineDecisionControls');
     if(!box)return;
     byId('matchDecisionResume').style.display=online.mode==='offline'?'':'none';
@@ -1219,6 +1247,8 @@ renderAll();
       box.dataset.decisionId=String(decision?.id||mg.decisionId||'');
       box.innerHTML='<p>攻撃指示は自チームの攻撃時、投球・コースは自チームの守備時に使われます。「おまかせ」はランダムです。</p><div class="online-decision-grid"><div><label for="onlineDecisionBat">攻撃指示</label><select id="onlineDecisionBat"><option value="random">おまかせ（ランダム）</option><option value="normal">通常</option><option value="contact">ミート重視</option><option value="power">強振</option><option value="patient">慎重</option><option value="aggressive">積極</option></select></div><div><label for="onlineDecisionPitch">投球</label><select id="onlineDecisionPitch"><option value="random">おまかせ（ランダム）</option><option value="fast">ストレート</option><option value="curve">カーブ</option><option value="slider">スライダー</option><option value="fork">フォーク</option></select></div><div><label for="onlineDecisionCourse">コース</label><select id="onlineDecisionCourse"><option value="random">おまかせ（ランダム）</option><option value="center">真ん中</option><option value="high">高め</option><option value="low">低め</option><option value="inside">内角</option><option value="outside">外角</option></select></div></div><button type="button" id="onlineDecisionSubmit" class="decision-submit">この指示を送信</button><div id="onlineDecisionStatus" class="online-decision-status"></div>';
     }
+    const decisionGrid=box.querySelector('.online-decision-grid');
+    if(decisionGrid){const cells=[...decisionGrid.children];cells.forEach((cell,index)=>cell.dataset.roleHidden=String(mg?((index===0)!==userIsBatting):false));}
     if(myChoice?.submitted){
       byId('onlineDecisionStatus').textContent='あなたの指示：送信済み。相手の指示を待っています。';
       byId('onlineDecisionSubmit').disabled=true;
@@ -1234,7 +1264,8 @@ renderAll();
     const decision=online.roomData?.decision;
     if(!decision?.active)return;
     const role=online.mode==='host'?'host':'guest';
-    const choice={decisionId:decision.id,batMode:byId('onlineDecisionBat').value,pitchType:byId('onlineDecisionPitch').value,course:byId('onlineDecisionCourse').value,submitted:true,updatedAt:Date.now()};
+    const ownSide=online.mode==='host'?0:1,userIsBatting=mg.half===ownSide;
+    const choice={decisionId:decision.id,batMode:userIsBatting?byId('onlineDecisionBat').value:'random',pitchType:userIsBatting?'random':byId('onlineDecisionPitch').value,course:userIsBatting?'random':byId('onlineDecisionCourse').value,submitted:true,updatedAt:Date.now()};
     try{
       await online.roomRef.child('decision/choices/'+role).set(choice);
       onlineStatus('重要場面の指示を送信しました。相手の決定を待っています。');
@@ -1820,11 +1851,12 @@ renderAll();
       requestAnimationFrame(frame);
     });
   };
+  function applyNameLabelVisibility(){playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=labelsVisible&&matchCameraMode!=='pitch';});}
   window.setMatchCameraMode=function(mode,options={}){
     if(!stadiumReady||!camera)return;
     matchCameraMode=mode;
     // Live play keeps compact player-name tags visible so the teams remain identifiable.
-    playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=labelsVisible&&mode!=='pitch';});
+    applyNameLabelVisibility();
     document.getElementById('matchView')?.classList.toggle('pitch-camera-active',mode==='pitch');
     if(mode==='pitch'){
       // Pitcher-back view with enough distance to show pitcher, batter and catcher.
@@ -1848,7 +1880,7 @@ renderAll();
       camera.lookAt(0,3,30);
     }else{
       matchCameraMode='home';
-      playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=labelsVisible;});
+      applyNameLabelVisibility();
       setCamera('home');return;
     }
     camera.updateProjectionMatrix();
@@ -1872,8 +1904,11 @@ renderAll();
     const destinationGround=destination.clone();destinationGround.y=0;
     let sweatMark=null;
     if(kind==='grounder'&&outcome==='safe'){
-      sweatMark=addTextSprite('💦',0,0,0,1.4,1.3,'#ffffff','#123c2a');
-      model.add(sweatMark);sweatMark.position.set(0,3.15,0);sweatMark.visible=true;
+      const iconCanvas=document.createElement('canvas');iconCanvas.width=128;iconCanvas.height=128;const iconCtx=iconCanvas.getContext('2d');
+      iconCtx.clearRect(0,0,128,128);iconCtx.font='96px system-ui, sans-serif';iconCtx.textAlign='center';iconCtx.textBaseline='middle';iconCtx.fillText('💦',64,66);
+      const iconTexture=new THREE.CanvasTexture(iconCanvas);iconTexture.colorSpace=THREE.SRGBColorSpace;
+      sweatMark=new THREE.Sprite(new THREE.SpriteMaterial({map:iconTexture,transparent:true,depthTest:false,depthWrite:false}));
+      sweatMark.scale.set(1.25,1.25,1);model.add(sweatMark);sweatMark.position.set(0,3.15,0);sweatMark.renderOrder=110;sweatMark.visible=true;
     }
     const ballMat=new THREE.MeshStandardMaterial({color:0xfff4a8,emissive:0xff8a00,emissiveIntensity:1.15,roughness:.32});
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,18,14),ballMat);ball.castShadow=true;scene.add(ball);
@@ -2121,7 +2156,7 @@ renderAll();
   document.getElementById('topStadiumCamera').addEventListener('click',()=>setCamera('top'));
   document.getElementById('toggleStadiumNames').addEventListener('click',event=>{
     labelsVisible=!labelsVisible;event.currentTarget.textContent=labelsVisible?'選手名を非表示':'選手名を表示';
-    playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=labelsVisible;});
+    applyNameLabelVisibility();
   });
   // Prepare the renderer on first opening to avoid creating a zero-width canvas while hidden.
 })();
