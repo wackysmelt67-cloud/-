@@ -1229,6 +1229,13 @@ renderAll();
             addLog(batter.name+'：内野安打'+(runs?'（'+runs+'点）':'')+'。');
             nextBatter(side);finishAtBat();
           }
+        }else if(catchFailed){
+          const oldBases=mg.bases.slice(),runs=advanceHit(1,side,batterIdx);
+          showPlayCall('落球！エラーで出塁','fine-play');
+          publishOnlineAnimation('running',{half:side,bases:1,oldBases});
+          await (window.playRunningAnimation?.({half:side,bases:1,oldBases})||Promise.resolve());
+          addLog(batter.name+'：打球を落球、エラーで出塁'+(runs?'（'+runs+'点）':'')+'。');
+          nextBatter(side);finishAtBat();
         }else{
           showPlayCall(fine?'ファインプレー！ '+(fielderName||'守備選手'):'アウト！',fine?'fine-play':'');
           makeOut(side,batterIdx,batter.name+'：打ち取られた！'+(fine?'（'+(fielderName||'守備選手')+'のファインプレー）':''));
