@@ -1709,6 +1709,7 @@ renderAll();
     const outTargets=[[0,.25,10],[10,.25,13],[-10,.25,13],[18,.3,-3],[-18,.3,-3],[0,.3,-24]];
     const targetPoint=(kind==='out'?outTargets:hitTargets)[Math.max(0,Math.min(5,direction))];
     const destination=new THREE.Vector3(...targetPoint);
+    const isHomeRun=kind==='hit'&&bases===4;
     const primary=fielders.map(model=>({model,distance:model.position.distanceTo(destination)}))
       .filter(entry=>entry.model.visible).sort((a,b)=>a.distance-b.distance)[0];
     if(!primary)return Promise.resolve();
@@ -1723,8 +1724,14 @@ renderAll();
     let hitTrail=null,hitTrailCore=null,hitTrailCurve=null,beyond=null;
     if(kind==='hit'){
       const flightDir=destination.clone().sub(startBall).normalize();
-      beyond=destination.clone().add(flightDir.multiplyScalar(9));
-      const trajectoryPoints=[
+      beyond=destination.clone().add(flightDir.multiplyScalar(isHomeRun?58:9));
+      const trajectoryPoints=isHomeRun?[
+        startBall.clone(),
+        new THREE.Vector3(destination.x*.38,13,destination.z*.42+startBall.z*.58),
+        new THREE.Vector3(destination.x*.72,23,destination.z*.72+startBall.z*.28),
+        new THREE.Vector3(beyond.x,8,beyond.z),
+        new THREE.Vector3(beyond.x,1.2,beyond.z-12)
+      ]:[
         startBall.clone(),
         new THREE.Vector3(destination.x*.42,4.2,destination.z*.58),
         new THREE.Vector3(destination.x,3.2,destination.z),
@@ -1745,7 +1752,10 @@ renderAll();
         if(arms?.left)arms.left.rotation.z=(leftHome?.z??-.22)-reach*.95;
         if(arms?.right)arms.right.rotation.z=(rightHome?.z??.22)+reach*.45;
         if(t>.58&&torso)torso.rotation.x=(torsoHome?.x??0)+reach*.16;
-        if(t<.62){
+        if(isHomeRun){
+          // ホームランは打球判定と一致させ、フェンスを越えてスタンド奥へ飛ぶ高い放物線で描く。
+          ball.position.copy(hitTrailCurve.getPoint(t));
+        }else if(t<.62){
           ball.position.lerpVectors(startBall,new THREE.Vector3(destination.x,1.05,destination.z),runEase);
           ball.position.y+=Math.sin(runT*Math.PI)*2.15;
         }else if(kind==='hit'){
