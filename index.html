@@ -1178,6 +1178,7 @@ renderAll();
       if(online.mode==='guest'&&data.state&&data.state.mg&&data.state.updatedAt>online.lastStateAt){
         online.lastStateAt=data.state.updatedAt;
         stopAuto();
+        const guestNeedsStadium=!mg;
         mg=data.state.mg;
         byId('matchUserName').textContent=(mg.teamNames||[online.hostName,online.guestName])[0];
         byId('matchCpuName').textContent=(mg.teamNames||[online.hostName,online.guestName])[1];
@@ -1186,7 +1187,7 @@ renderAll();
         if(mg.currentPitchCourse)byId('matchPitchCourse').value=mg.currentPitchCourse;
         if(mg.currentBatMode)byId('matchBatMode').value=mg.currentBatMode;
         enterMatchStageMode();
-        requestAnimationFrame(()=>window.showStadium?.());
+        if(guestNeedsStadium)window.showStadium?.();
         byId('matchLog').innerHTML=(mg.logs||[]).map(x=>'<div>'+escapeHtml(x)+'</div>').join('');
         const recentLog=mg.logs?.[0];
         if(recentLog&&recentLog!==online.lastPlayLog){showPlayCall(recentLog);online.lastPlayLog=recentLog;}
