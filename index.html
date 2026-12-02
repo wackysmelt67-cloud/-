@@ -757,8 +757,28 @@ renderAll();
   const $match=byId;
   let mg=null;
   let autoTimer=null;
-  let online={mode:'offline',code:null,roomRef:null,roomData:null,hostName:'',guestName:'',uid:null,lastStateAt:0};
+  let online={mode:'offline',code:null,roomRef:null,roomData:null,hostName:'',guestName:'',uid:null,lastStateAt:0,lastAnimationSeq:0};
   let onlineListener=null;
+  let onlineAnimationSeq=Date.now();
+  function publishOnlineAnimation(type,payload={}){
+    if(online.mode!=='host'||!online.roomRef)return;
+    onlineAnimationSeq=Math.max(Date.now(),onlineAnimationSeq+1);
+    online.roomRef.child('animation').set({seq:onlineAnimationSeq,type,payload,at:Date.now()})
+      .catch(e=>onlineStatus('演出同期エラー：'+e.message,true));
+  }
+  async function playGuestOnlineAnimation(animation){
+    if(online.mode!=='guest'||!animation?.type)return;
+    const p=animation.payload||{};
+    const half=p.half??mg?.half??0;
+    const batterId=mg?.teams?.[half]?.[mg?.batIndex?.[half]%6]?.playerId;
+    if(mg)window.syncMatchScene?.(half,p.oldBases??mg.bases,batterId);
+    try{
+      if(animation.type==='pitch')await window.playPitchAnimation?.({course:p.course,pitchType:p.pitchType});
+      else if(animation.type==='swing')await window.playBatterSwing?.();
+      else if(animation.type==='fielding')await window.playFieldingAnimation?.({bases:p.bases,half:p.half,kind:p.kind,direction:p.direction});
+      else if(animation.type==='running')await window.playRunningAnimation?.({half:p.half,bases:p.bases,oldBases:p.oldBases});
+    }catch(e){console.warn('ゲスト側の演出再生に失敗しました',e);}
+  }
   const AUTO_DELAY=3600;
   const names={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク',cut:'カットボール',shoot:'シュート',changeup:'チェンジアップ',knuckleCurve:'ナックルカーブ'};
   const modes={normal:{label:'通常',contact:0,power:0,patience:0},contact:{label:'ミート重視',contact:15,power:-7,patience:0},power:{label:'強振',contact:-13,power:18,patience:-3},patient:{label:'慎重',contact:-3,power:-4,patience:15},aggressive:{label:'積極',contact:4,power:3,patience:-10}};
@@ -1021,6 +1041,7 @@ renderAll();
     mg.currentPitchType=pitchType;mg.currentPitchCourse=course;mg.currentBatMode=byId('matchBatMode').value;
     // 3D演出：投球と同時に直近の球種・球速を表示する。
     renderPitcherAbility();
+    publishOnlineAnimation('pitch',{course,pitchType,half:side});
     await (window.playPitchAnimation?.({course,pitchType})||Promise.resolve());
     if(!mg||mg.finished)return;
     const pitchSide=1-side;
@@ -1029,7 +1050,7 @@ renderAll();
     const zoneChance=clamp(.52+control*.0034, .55,.88);const inZone=Math.random()<zoneChance;
     const swingChance=clamp(.52+stat(batter,'eye')*.002+mode.patience*.004,.28,.82);
     const swings=Math.random()<swingChance;
-    if(swings)await (window.playBatterSwing?.()||Promise.resolve());
+    if(swings){publishOnlineAnimation('swing',{half:side});await (window.playBatterSwing?.()||Promise.resolve());}
     if(!inZone&&!swings){mg.balls++;showPlayCall('ボール！');addLog('ボール。');}
     else if(inZone&&!swings){mg.strikes++;showPlayCall('ストライク！');addLog(`${batter.name}：ストライク。`);await new Promise(resolve=>setTimeout(resolve,1100));}
     else if(!inZone&&swings){mg.strikes++;showPlayCall('空振り！');addLog('ボール球に手を出した！');}
@@ -1055,6 +1076,7 @@ renderAll();
         const oldBases=mg.bases.slice();
         const runs=advanceHit(bases,side,batterIdx);
         const direction=Math.floor(Math.random()*6);
+        publishOnlineAnimation('fielding',{bases,half:side,kind:'hit',direction});
         const fielderName=await (window.playFieldingAnimation?.({bases,half:side,kind:'hit',direction})||Promise.resolve('守備選手'));
         const hitName=['','ヒット','ツーベース','スリーベース','ホームラン'][bases];
         const basesLoaded=oldBases.every(r=>r!==null&&r!==undefined);
@@ -1074,12 +1096,13 @@ renderAll();
           resultLabel=`${hitName}！`;
           showPlayCall(resultLabel);
         }
+        publishOnlineAnimation('running',{half:side,bases,oldBases});
         await (window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve());
         addLog(`${batter.name}：${resultLabel}${runs?`（${runs}点）`:''}`);
         nextBatter(side);finishAtBat();
       }else if(roll<contact*.82+.12){
         mg.strikes=Math.min(2,mg.strikes+1);showPlayCall('ファウル！');addLog('ファウル。');
-      }else{const direction=Math.floor(Math.random()*6),fine=Math.random()<.22;const fielderName=await (window.playFieldingAnimation?.({bases:1,half:side,kind:'out',direction})||Promise.resolve('守備選手'));showPlayCall(fine?`ファインプレー！ ${fielderName||'守備選手'}`:'アウト！',fine?'fine-play':'');mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！${fine?`（${fielderName||'守備選手'}のファインプレー）`:''}`);}
+      }else{const direction=Math.floor(Math.random()*6),fine=Math.random()<.22;publishOnlineAnimation('fielding',{bases:1,half:side,kind:'out',direction});const fielderName=await (window.playFieldingAnimation?.({bases:1,half:side,kind:'out',direction})||Promise.resolve('守備選手'));showPlayCall(fine?`ファインプレー！ ${fielderName||'守備選手'}`:'アウト！',fine?'fine-play':'');mg.stats[side][batterIdx].ab++;makeOut(side,batterIdx,`${batter.name}：打ち取られた！${fine?`（${fielderName||'守備選手'}のファインプレー）`:''}`);}
     }
     if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;showPlayCall('三振！');makeOut(side,batterIdx,`${batter.name}：三振！`);}
     else if(mg.balls>=4){showPlayCall('フォアボール！');walkBatter(side,batterIdx);nextBatter(side);}
@@ -1130,6 +1153,10 @@ renderAll();
       }else{
         onlineStatus('ルームコード：'+online.code+' ／ '+online.hostName+' のルームに参加中です。ホストが試合を開始します。');
       }
+      if(online.mode==='guest'&&data.animation&&Number(data.animation.seq)>online.lastAnimationSeq){
+        online.lastAnimationSeq=Number(data.animation.seq);
+        playGuestOnlineAnimation(data.animation);
+      }
       if(online.mode==='guest'&&!data.state&&(data.status==='ready'||data.status==='waiting')){
         if(mg){stopAuto();mg=null;leaveMatchStageMode();byId('matchResult').classList.add('hidden');byId('matchStatus').textContent='ホストが試合を開始するまで待っています。';}
       }
@@ -1175,7 +1202,7 @@ renderAll();
   }
   function activateOnline(mode,code,ref,data,uid){
     detachOnlineListener();
-    online={mode,code,roomRef:ref,roomData:data,hostName:data.hostName||'ホストチーム',guestName:data.guestName||'ゲストチーム',uid,lastStateAt:0,lastPlayLog:null};
+    online={mode,code,roomRef:ref,roomData:data,hostName:data.hostName||'ホストチーム',guestName:data.guestName||'ゲストチーム',uid,lastStateAt:0,lastAnimationSeq:Number(data.animation?.seq)||0,lastPlayLog:null};
     byId('onlineRoomCode').value=code;
     connectOnlinePresence(ref,uid);
     attachOnlineRoom();
