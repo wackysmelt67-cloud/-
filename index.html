@@ -914,6 +914,7 @@ renderAll();
     }
     mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],inningStartBatIndex:[0,0],teams:[team,opponent],teamNames:namesForMatch,pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false,online:online.mode==='host'};
     mg.teams.forEach((t,side)=>t.forEach((s,i)=>{mg.stats[side][i]={ab:0,h:0,hr:0,rbi:0,outs:0,pitches:0};}));
+    prepareHitAudio();
     enterMatchStageMode();
     window.setMatchCameraMode?.('pitch');
     byId('matchUserName').textContent=namesForMatch[0];byId('matchCpuName').textContent=namesForMatch[1];
@@ -931,6 +932,9 @@ renderAll();
     playCallTimer=setTimeout(()=>{el.className='play-call-banner';},2400);
   }
   let hitAudioContext=null;
+  function prepareHitAudio(){
+    try{const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;hitAudioContext=hitAudioContext||new AudioContextClass();if(hitAudioContext.state==='suspended')hitAudioContext.resume();}catch(e){console.warn('音声の準備に失敗しました',e);}
+  }
   function playBatContactSound(kind='fly'){
     try{
       const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return;
@@ -1393,6 +1397,7 @@ renderAll();
     }catch(e){onlineStatus('ルーム作成に失敗：'+e.message,true);}
   }
   async function joinOnlineRoom(){
+    prepareHitAudio();
     try{
       const uid=ensureOnlineAuth(),team=roster(),name=localTeamName();
       const code=byId('onlineRoomCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
