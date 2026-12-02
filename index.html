@@ -1660,8 +1660,8 @@ renderAll();
       old.material?.map?.dispose();old.material?.dispose();
     }
     const tag=addTextSprite(text,0,0,0,4.7,.82,'#ffffff','#123c2a');
-    tag.position.set(0,2.35,0);tag.scale.set(3.15,.66,1);
-    tag.userData.isNameLabel=true;tag.visible=labelsVisible&&matchCameraMode!=='pitch';
+    tag.position.set(0,2.25,0);tag.scale.set(2.55,.52,1);
+    tag.userData.isNameLabel=true;tag.visible=true;
     model.add(tag);model.userData.nameTag=tag;model.userData.nameTagText=text;
   }
   function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
@@ -1860,7 +1860,7 @@ renderAll();
       requestAnimationFrame(frame);
     });
   };
-  function applyNameLabelVisibility(){playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=labelsVisible&&matchCameraMode!=='pitch';});}
+  function applyNameLabelVisibility(){playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=true;});}
   window.setMatchCameraMode=function(mode,options={}){
     if(!stadiumReady||!camera)return;
     matchCameraMode=mode;
@@ -2163,10 +2163,9 @@ renderAll();
   document.getElementById('cameraHome').addEventListener('click',()=>setCamera('home'));
   document.getElementById('cameraHigh').addEventListener('click',()=>setCamera('top'));
   document.getElementById('topStadiumCamera').addEventListener('click',()=>setCamera('top'));
-  document.getElementById('toggleStadiumNames').addEventListener('click',event=>{
-    labelsVisible=!labelsVisible;event.currentTarget.textContent=labelsVisible?'選手名を非表示':'選手名を表示';
-    applyNameLabelVisibility();
-  });
+  const nameToggle=document.getElementById('toggleStadiumNames');
+  if(nameToggle){nameToggle.textContent='選手名：常時表示';nameToggle.disabled=true;nameToggle.title='選手名は常に表示されます';}
+  applyNameLabelVisibility();
   // Prepare the renderer on first opening to avoid creating a zero-width canvas while hidden.
 })();
 </script>
