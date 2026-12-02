@@ -93,6 +93,9 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 .play-call-banner{position:absolute;z-index:8;left:50%;top:43%;transform:translate(-50%,-50%) scale(.86);padding:14px 24px;border:3px solid rgba(255,255,255,.92);border-radius:16px;background:rgba(12,35,27,.92);color:#fff;font-size:clamp(1.8rem,6vw,3.4rem);font-weight:1000;letter-spacing:.08em;text-align:center;white-space:nowrap;text-shadow:0 3px 8px #0008;box-shadow:0 8px 30px #0007;opacity:0;pointer-events:none;transition:opacity .18s ease,transform .18s ease}
 .play-call-banner.show{opacity:1;transform:translate(-50%,-50%) scale(1)}
 .play-call-banner.home-run{background:rgba(171,44,27,.94);border-color:#ffe5a6}
+#homerunComic{position:absolute;z-index:35;top:10%;left:50%;transform:translate(-50%,-18px) scale(.55) rotate(-5deg);opacity:0;pointer-events:none;white-space:nowrap;font-weight:1000;font-size:clamp(2.2rem,8vw,5.8rem);letter-spacing:.04em;color:#ffdf19;-webkit-text-stroke:3px #b82016;text-shadow:3px 5px 0 #fff,7px 9px 0 #6d170d,0 12px 22px #0009}
+#homerunComic.show{animation:homerunComicPop 2.4s cubic-bezier(.18,.8,.2,1) both}
+@keyframes homerunComicPop{0%{opacity:0;transform:translate(-50%,-18px) scale(.45) rotate(-8deg)}12%{opacity:1;transform:translate(-50%,0) scale(1.08) rotate(3deg)}22%,72%{opacity:1;transform:translate(-50%,0) scale(1) rotate(0)}100%{opacity:0;transform:translate(-50%,-10px) scale(.92) rotate(1deg)}}
 .play-call-banner.fine-play{background:rgba(20,76,132,.94);border-color:#d8efff}
 .play-call-banner.called-strike{background:rgba(28,55,92,.96);border-color:#c9e1ff}
 .stadium-overlay{position:absolute;left:12px;top:12px;padding:9px 12px;background:rgba(12,35,24,.78);color:white;border:1px solid rgba(255,255,255,.18);border-radius:11px;font-size:.82rem;pointer-events:none;backdrop-filter:blur(5px)}
@@ -418,7 +421,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <div class="match-flex">
         <div class="field"><label for="matchInnings">試合イニング</label><select id="matchInnings"><option value="3">3イニング</option><option value="5">5イニング</option><option value="7">7イニング</option><option value="9" selected>9イニング</option></select></div>
         <div class="field" id="matchPitcherField"><label for="matchPitcher">投手交代</label><select id="matchPitcher"></select></div>
-        <button id="matchStart" class="btn btn-primary">試合開始</button>
+        <button id="matchStart" class="btn btn-primary">試合開始</button><button id="stadiumAudioToggle" class="btn btn-ghost" type="button">球場音声：ON</button>
         <span id="matchResetHome"></span><button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
       <div class="online-lobby">
