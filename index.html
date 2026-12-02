@@ -134,6 +134,14 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView .auto-match-controls{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
 #matchView .auto-match-controls button{border:0;border-radius:10px;padding:10px 14px;font-weight:800}
 #matchView .decision-panel{border:2px solid #c28a25;background:#fff8e9;border-radius:14px;padding:14px;margin:12px 0}
+.online-decision-controls{display:none;margin:10px 0;padding:10px;border-radius:10px;background:#fff;border:1px solid #e5d4a6}
+.online-decision-controls.active{display:block}
+.online-decision-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.online-decision-grid label{display:block;font-size:.78rem;font-weight:800;margin-bottom:4px}
+.online-decision-grid select{width:100%;min-width:0;padding:8px;border:1px solid #cbd5ce;border-radius:8px;background:#fff}
+.online-decision-controls .decision-submit{margin-top:9px;width:100%;padding:10px;border:0;border-radius:9px;background:#176b3a;color:#fff;font-weight:850}
+.online-decision-status{font-size:.82rem;font-weight:750;margin-top:7px;white-space:pre-line}
+#matchView.online-match #matchDecisionResume{display:none}
 .match-stadium-host{display:none;position:relative}
 #matchView.match-active .match-stadium-host{display:block;margin:14px 0}
 #matchView.match-active #stadiumStage{height:clamp(520px,72vh,780px);min-height:520px}
@@ -418,7 +426,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <div id="matchStadiumHost" class="match-stadium-host"><div id="matchScoreboard" class="match-scoreboard">0－0　1回表</div><button id="matchLineupsToggle" class="match-lineups-toggle" type="button" onclick="document.getElementById('matchLineups').classList.toggle('lineups-open')">打順を見る</button><div id="matchLineups" class="match-lineups"></div><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls" class="match-overlay-controls"></div></div>
       <span id="matchAutoControlsHome"></span><div id="matchAutoControls" class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
       <div id="matchDecisionPanelHome"></div>
-      <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3 id="matchDecisionTitle">重要場面：監督の指示</h3><p id="matchDecisionText">状況を確認して指示を選んでください。</p><button id="matchDecisionResume">指示を決定して試合再開</button></div>
+      <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3 id="matchDecisionTitle">重要場面：監督の指示</h3><p id="matchDecisionText">状況を確認して指示を選んでください。</p><div id="onlineDecisionControls" class="online-decision-controls"></div><button id="matchDecisionResume">指示を決定して試合再開</button></div>
     </div>
     <div class="panel">
       <h2 id="matchTitle">試合開始前</h2>
@@ -927,6 +935,7 @@ renderAll();
     byId('matchPause').disabled=mg.finished||mg.paused||online.mode==='guest';
     byId('matchResume').disabled=mg.finished||!mg.paused||online.mode==='guest';
     byId('matchDecisionPanel').classList.toggle('hidden',!mg.paused||!mg.importantPause);
+    renderOnlineDecisionControls();
     const batter=currentBatter(),pitcher=currentPitcher();
     byId('matchPitcherName').textContent=pitcher?.name||'---';
     byId('matchBatterName').textContent=batter?.p?.name||'---';
@@ -981,7 +990,7 @@ renderAll();
     checkWalkOff();
   }
   function nextBatter(side){mg.batIndex[side]=(mg.batIndex[side]+1)%6;}
-  function finishAtBat(){mg.balls=0;mg.strikes=0;}
+  function finishAtBat(){mg.balls=0;mg.strikes=0;if(mg.activeDecisionCommands){mg.activeDecisionCommands=null;mg.activeDecisionId=null;}}
   function endHalf(){
     const endedHalf=mg.half;
     mg.outs=0;mg.balls=0;mg.strikes=0;
@@ -1021,7 +1030,12 @@ renderAll();
   function pauseForDecision(){
     if(!mg||mg.finished)return;
     stopAuto();mg.paused=true;mg.importantPause=true;
-    const battingSide=mg.half===0?'自チーム':'CPUチーム';
+    if(online.mode==='host'&&online.roomRef){
+      mg.decisionId=String(Date.now())+'_'+mg.inning+'_'+mg.half+'_'+mg.batIndex[mg.half];
+      mg.activeDecisionCommands=null;
+      online.roomRef.child('decision').set({id:mg.decisionId,active:true,battingSide:mg.half,inning:mg.inning,half:mg.half,outs:mg.outs,createdAt:Date.now(),choices:{}})
+        .catch(e=>onlineStatus('指示同期エラー：'+e.message,true));
+    }
     const batter=currentBatter().p,pitcher=currentPitcher();
     const runners=mg.bases.map((runner,i)=>runner===null||runner===undefined?null:['一塁','二塁','三塁'][i]).filter(Boolean);
     const runnerText=runners.length?runners.join('・'):'なし';
@@ -1049,15 +1063,31 @@ renderAll();
     if(!mg||mg.finished||mg.paused||mg.animating)return;
     mg.animating=true;
     const side=mg.half,{idx:batterIdx,p:batter}=currentBatter(side),pitcher=currentPitcher();
-    const mode=modes[byId('matchBatMode').value]||modes.normal;
-    const pitchType=byId('matchPitchType').value,course=byId('matchPitchCourse').value;
+    const allModes=Object.keys(modes);
+    const randomMode=()=>modes[allModes[Math.floor(Math.random()*allModes.length)]];
+    const availablePitchTypes=(pitcher.pitchTypes||[]).map(t=>t.id).filter(Boolean);
+    const pitchTypePool=availablePitchTypes.length?availablePitchTypes:['fast','curve','slider','fork'];
+    const randomPitchType=()=>pitchTypePool[Math.floor(Math.random()*pitchTypePool.length)];
+    const coursePool=['center','high','low','inside','outside'];
+    const activeCommands=mg.activeDecisionCommands&&mg.activeDecisionId===mg.decisionId?mg.activeDecisionCommands:null;
+    const batterRole=side===0?'host':'guest',pitcherRole=side===0?'guest':'host';
+    const batterCommand=activeCommands?.[batterRole],pitcherCommand=activeCommands?.[pitcherRole];
+    const mode=online.mode==='host'
+      ?(batterCommand?.batMode&&batterCommand.batMode!=='random'?(modes[batterCommand.batMode]||randomMode()):randomMode())
+      :(modes[byId('matchBatMode').value]||modes.normal);
+    const pitchType=online.mode==='host'
+      ?(pitcherCommand?.pitchType&&pitcherCommand.pitchType!=='random'?pitcherCommand.pitchType:randomPitchType())
+      :byId('matchPitchType').value;
+    const course=online.mode==='host'
+      ?(pitcherCommand?.course&&pitcherCommand.course!=='random'?pitcherCommand.course:coursePool[Math.floor(Math.random()*coursePool.length)])
+      :byId('matchPitchCourse').value;
     const selectedPitch=(pitcher.pitchTypes||[]).find(t=>t.id===pitchType);
     const pitchNames={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク'};
     const pitchName=pitchType==='fast'?'ストレート':(selectedPitch?.name||pitchNames[pitchType]||'変化球');
     const speedOffset={fast:0,curve:-12,slider:-7,fork:-10,sweeper:-7,shoot:-4,cut:-5,changeup:-16}[pitchType]??-6;
     const actualSpeed=Math.max(80,Math.round(stat(pitcher,'pitchSpeed',120)+speedOffset+(Math.random()*3-1)));
     mg.lastPitch={pitcherName:pitcher.name,pitchName,speed:actualSpeed};
-    mg.currentPitchType=pitchType;mg.currentPitchCourse=course;mg.currentBatMode=byId('matchBatMode').value;
+    mg.currentPitchType=pitchType;mg.currentPitchCourse=course;mg.currentBatMode=mode.label?Object.keys(modes).find(k=>modes[k]===mode):'normal';
     // 3D演出：投球と同時に直近の球種・球速を表示する。
     renderPitcherAbility();
     publishOnlineAnimation('pitch',{course,pitchType,half:side});
@@ -1141,6 +1171,53 @@ renderAll();
     updateOnlineControls();
   }
 
+  function renderOnlineDecisionControls(){
+    const box=byId('onlineDecisionControls');
+    if(!box)return;
+    if(online.mode==='offline'||!mg?.paused||!mg.importantPause){box.classList.remove('active');return;}
+    box.classList.add('active');
+    byId('matchView')?.classList.toggle('online-match',online.mode!=='offline');
+    const decision=online.roomData?.decision;
+    const role=online.mode==='host'?'host':'guest';
+    const myChoice=decision?.choices?.[role];
+    if(box.dataset.decisionId!==String(decision?.id||mg.decisionId||'')){
+      box.dataset.decisionId=String(decision?.id||mg.decisionId||'');
+      box.innerHTML='<div class="online-decision-grid"><div><label for="onlineDecisionBat">攻撃指示</label><select id="onlineDecisionBat"><option value="random">おまかせ（ランダム）</option><option value="normal">通常</option><option value="contact">ミート重視</option><option value="power">強振</option><option value="patient">慎重</option><option value="aggressive">積極</option></select></div><div><label for="onlineDecisionPitch">投球</label><select id="onlineDecisionPitch"><option value="random">おまかせ（ランダム）</option><option value="fast">ストレート</option><option value="curve">カーブ</option><option value="slider">スライダー</option><option value="fork">フォーク</option></select></div><div><label for="onlineDecisionCourse">コース</label><select id="onlineDecisionCourse"><option value="random">おまかせ（ランダム）</option><option value="center">真ん中</option><option value="high">高め</option><option value="low">低め</option><option value="inside">内角</option><option value="outside">外角</option></select></div></div><button type="button" id="onlineDecisionSubmit" class="decision-submit">この指示を送信</button><div id="onlineDecisionStatus" class="online-decision-status"></div>';
+    }
+    if(myChoice?.submitted){
+      byId('onlineDecisionStatus').textContent='あなたの指示：送信済み。相手の指示を待っています。';
+      byId('onlineDecisionSubmit').disabled=true;
+      byId('onlineDecisionSubmit').textContent='送信済み';
+    }else{
+      byId('onlineDecisionStatus').textContent=(decision?.choices?.host?.submitted?'ホスト：指示済み':'ホスト：選択中')+'\n'+(decision?.choices?.guest?.submitted?'ゲスト：指示済み':'ゲスト：選択中');
+      byId('onlineDecisionSubmit').disabled=false;
+      byId('onlineDecisionSubmit').textContent='この指示を送信';
+    }
+  }
+  async function submitOnlineDecision(){
+    if(!online.roomRef||!mg?.paused||!mg.importantPause)return;
+    const decision=online.roomData?.decision;
+    if(!decision?.active)return;
+    const role=online.mode==='host'?'host':'guest';
+    const choice={decisionId:decision.id,batMode:byId('onlineDecisionBat').value,pitchType:byId('onlineDecisionPitch').value,course:byId('onlineDecisionCourse').value,submitted:true,updatedAt:Date.now()};
+    try{
+      await online.roomRef.child('decision/choices/'+role).set(choice);
+      onlineStatus('重要場面の指示を送信しました。相手の決定を待っています。');
+    }catch(e){onlineStatus('指示の送信に失敗：'+e.message,true);}
+  }
+  function maybeResolveOnlineDecision(data){
+    const decision=data?.decision,choices=decision?.choices;
+    if(online.mode!=='host'||!mg||!mg.paused||!decision?.active||decision.id!==mg.decisionId)return;
+    const host=choices?.host,guest=choices?.guest;
+    if(!host?.submitted||!guest?.submitted||host.decisionId!==decision.id||guest.decisionId!==decision.id)return;
+    if(mg.activeDecisionId===decision.id)return;
+    mg.activeDecisionCommands={host,guest};mg.activeDecisionId=decision.id;
+    online.roomRef.child('decision').update({active:false,resolved:true}).catch(e=>onlineStatus('指示決定の同期に失敗：'+e.message,true));
+    startAuto();
+  }
+  byId('onlineDecisionControls').addEventListener('click',event=>{
+    if(event.target?.id==='onlineDecisionSubmit')submitOnlineDecision();
+  });
   function onlineStatus(message,bad=false){
     const el=byId('onlineRoomStatus');if(!el)return;
     el.textContent=message;el.classList.toggle('warn',!!bad);
@@ -1193,6 +1270,7 @@ renderAll();
         if(recentLog&&recentLog!==online.lastPlayLog){showPlayCall(recentLog);online.lastPlayLog=recentLog;}
         render();
       }
+      if(online.mode==='host'&&mg?.paused&&mg.importantPause)maybeResolveOnlineDecision(data);
       if(online.mode==='guest'&&data.animation&&Number(data.animation.seq)>online.lastAnimationSeq){
         online.lastAnimationSeq=Number(data.animation.seq);
         queueGuestOnlineAnimation(data.animation);
@@ -1702,11 +1780,21 @@ renderAll();
       requestAnimationFrame(frame);
     });
   };
+  window.setMatchCameraMode=function(mode){
+    if(!stadiumReady||!camera)return;
+    if(mode==='pitch'){
+      camera.fov=64;camera.position.set(0,5.4,18.5);camera.lookAt(0,1.7,35);
+    }else if(mode==='defense'){
+      camera.fov=68;camera.position.set(0,24,51);camera.lookAt(0,1,-22);
+    }else{setCamera('home');return;}
+    camera.updateProjectionMatrix();
+  };
   window.playFieldingAnimation=function({bases=1,half=0,kind='hit',direction=0}={}){
     const fielders=fielderModels[half===0?1:0]||[];
     if(!stadiumReady||!fielders.length)return Promise.resolve();
     const hitTargets=[[0,.25,9],[12,.25,8],[-12,.25,8],[23,.35,-9],[-23,.35,-9],[0,.5,-35]];
     const outTargets=[[0,.25,10],[10,.25,13],[-10,.25,13],[18,.3,-3],[-18,.3,-3],[0,.3,-24]];
+    window.setMatchCameraMode?.('defense');
     const targetPoint=(kind==='out'?outTargets:hitTargets)[Math.max(0,Math.min(5,direction))];
     const destination=new THREE.Vector3(...targetPoint);
     const isHomeRun=kind==='hit'&&bases===4;
@@ -1782,6 +1870,7 @@ renderAll();
           scene.remove(ball);ball.geometry.dispose();ballMat.dispose();
           if(hitTrail){scene.remove(hitTrail);hitTrail.geometry.dispose();hitTrail.material.dispose();}
           if(hitTrailCore){scene.remove(hitTrailCore);hitTrailCore.geometry.dispose();hitTrailCore.material.dispose();}
+          window.setMatchCameraMode?.('pitch');
           resolve(model.userData.nameTagText||'守備選手');
         }
       }
@@ -1794,6 +1883,7 @@ renderAll();
   // アニメーションは見た目のみで、既存の確率・打席判定には影響しない。
   window.playPitchAnimation=function({course='center',pitchType='fast'}={}){
     if(!stadiumReady||!scene||pitchAnimationBusy)return Promise.resolve();
+    window.setMatchCameraMode?.('pitch');
     pitchAnimationBusy=true;
     const activePitcher=pitcherModel;
     const arm=activePitcher?.userData?.pitchArm;
