@@ -1809,8 +1809,8 @@ renderAll();
         target=new THREE.Vector3(0,1,15);
       }
       camera.fov=66;
-      camera.position.copy(spot).add(offset);
-      camera.lookAt(target);
+      camera.position.set(0,12,60);
+      camera.lookAt(0,3,30);
     }else{
       matchCameraMode='home';
       playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=labelsVisible;});
@@ -1837,7 +1837,9 @@ renderAll();
     const destinationGround=destination.clone();destinationGround.y=0;
     const ballMat=new THREE.MeshStandardMaterial({color:0xfff4a8,emissive:0xff8a00,emissiveIntensity:1.15,roughness:.32});
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,18,14),ballMat);ball.castShadow=true;scene.add(ball);
-    const startBall=new THREE.Vector3(0,1.45,36),start=performance.now(),duration=2050;
+    const startBall=new THREE.Vector3(0,1.45,36),start=performance.now(),duration=isHomeRun?4200:3600;
+    const travelDirection=destination.clone().sub(startBall).normalize();
+    const followOffset=travelDirection.clone().multiplyScalar(-18);followOffset.y=10;
     let hitTrail=null,hitTrailCore=null,hitTrailCurve=null,beyond=null;
     if(kind==='hit'){
       const flightDir=destination.clone().sub(startBall).normalize();
@@ -1883,6 +1885,13 @@ renderAll();
         }else{
           const gloveWorld=model.localToWorld(new THREE.Vector3(-.57,.82,.16));
           ball.position.copy(gloveWorld);
+        }
+        if(matchCameraMode==='defense'){
+          const desiredCamera=ball.position.clone().add(followOffset);
+          camera.position.lerp(desiredCamera,.055);
+          const cameraTarget=ball.position.clone().add(travelDirection.clone().multiplyScalar(12));
+          cameraTarget.y=Math.max(1.5,ball.position.y*.45+2);
+          camera.lookAt(cameraTarget);
         }
         const recover=Math.max(0,(t-.78)/.22);
         if(recover>0){
