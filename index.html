@@ -1397,7 +1397,7 @@ renderAll();
     return;
   }
 
-  let scene,camera,renderer,playerGroup,pitcherModel=null,pitcherModels=[null,null],batterModel=null,batterBat=null,runnerModels=[[],[]],fielderModels=[[],[]],pitchBall=null,pitchAnimationBusy=false,stadiumReady=false,labelsVisible=true,animationId=0;
+  let scene,camera,renderer,playerGroup,pitcherModel=null,pitcherModels=[null,null],batterModel=null,batterBat=null,runnerModels=[[],[]],fielderModels=[[],[]],pitchBall=null,pitchAnimationBusy=false,stadiumReady=false,labelsVisible=true,animationId=0,matchCameraMode='home';
   let target=new THREE.Vector3(0,0,-7),distance=112,theta=.60,phi=.98;
   const activePointers=new Map();
   let lastX=0,lastY=0,pinchStartGap=0,pinchStartDistance=112;
@@ -1784,28 +1784,34 @@ renderAll();
   };
   window.setMatchCameraMode=function(mode,options={}){
     if(!stadiumReady||!camera)return;
+    matchCameraMode=mode;
+    // Close-up name sprites were filling the mobile screen, so hide name tags during live play.
+    playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=false;});
     if(mode==='pitch'){
-      // 打席視点：投手の背後からホーム方向へ。投手・打者・捕手が画面に入る。
-      camera.fov=56;camera.position.set(0,5.2,18.5);camera.lookAt(0,1.8,34.5);
+      // Pitcher-back view with enough distance to show pitcher, batter and catcher.
+      camera.fov=58;camera.position.set(0,6.5,1.5);camera.lookAt(0,1.7,34);
     }else if(mode==='defense'){
-      // 守備視点：栄冠ナイン風に野手の近くからグラウンドを斜めに見せる。
+      // Wider Eikan-style fielding angle: keep the ball and nearby fielders in frame.
       const d=options.direction??0,spot=options.position||new THREE.Vector3(0,0,12);
       let offset,target;
       if(d===5){
-        // センター方向の打球は外野手の後方から内野へ向ける。
-        offset=new THREE.Vector3(0,10,-25);
-        target=new THREE.Vector3(0,1,-10);
+        offset=new THREE.Vector3(0,17,-48);
+        target=new THREE.Vector3(0,1,-2);
       }else if(d===1||d===3){
-        offset=new THREE.Vector3(24,9,12);
-        target=new THREE.Vector3(0,1,spot.z-4);
+        offset=new THREE.Vector3(38,15,24);
+        target=new THREE.Vector3(0,1,15);
       }else{
-        offset=new THREE.Vector3(-24,9,12);
-        target=new THREE.Vector3(0,1,spot.z-4);
+        offset=new THREE.Vector3(-38,15,24);
+        target=new THREE.Vector3(0,1,15);
       }
-      camera.fov=58;
+      camera.fov=66;
       camera.position.copy(spot).add(offset);
       camera.lookAt(target);
-    }else{setCamera('home');return;}
+    }else{
+      matchCameraMode='home';
+      playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=labelsVisible;});
+      setCamera('home');return;
+    }
     camera.updateProjectionMatrix();
   };
   window.playFieldingAnimation=function({bases=1,half=0,kind='hit',direction=0}={}){
@@ -1979,7 +1985,7 @@ renderAll();
     camera.aspect=w/h;
     // Portrait screens use a slightly tighter field of view so players are
     // easier to see without relying on maximum pinch zoom.
-    camera.fov=mobile?74:46;
+    camera.fov=matchCameraMode==='pitch'?58:matchCameraMode==='defense'?66:(mobile?74:46);
     camera.updateProjectionMatrix();
   }
   function animate(){
@@ -2014,14 +2020,14 @@ renderAll();
     return Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);
   }
   canvas.addEventListener('pointerdown',event=>{
-    if(!stadiumReady)return;
+    if(!stadiumReady||matchCameraMode==='pitch'||matchCameraMode==='defense')return;
     activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
     try{canvas.setPointerCapture(event.pointerId);}catch(_){}
     if(activePointers.size===1){lastX=event.clientX;lastY=event.clientY;}
     if(activePointers.size===2){pinchStartGap=pointerGap();pinchStartDistance=distance;}
   });
   canvas.addEventListener('pointermove',event=>{
-    if(!stadiumReady||!activePointers.has(event.pointerId))return;
+    if(!stadiumReady||matchCameraMode==='pitch'||matchCameraMode==='defense'||!activePointers.has(event.pointerId))return;
     const previous=activePointers.get(event.pointerId);
     activePointers.set(event.pointerId,{x:event.clientX,y:event.clientY});
     if(activePointers.size>=2)return;
