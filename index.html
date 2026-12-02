@@ -1569,9 +1569,9 @@ renderAll();
     if(isPlayerLabel){
       const mobile=window.matchMedia('(max-width: 650px)').matches;
       // 名札は選手より目立たないサイズにし、画面を塞がない。
-      width=mobile?7.2:5.2;
-      height=mobile?1.45:1.05;
-      y+=mobile?.55:.4;
+      width=mobile?3.6:3.0;
+      height=mobile?.72:.60;
+      y+=mobile?.35:.28;
     }
     sprite.position.set(x,y,z);
     sprite.scale.set(width,height,1);
@@ -1587,7 +1587,7 @@ renderAll();
       old.material?.map?.dispose();old.material?.dispose();
     }
     const tag=addTextSprite(text,0,0,0,4.7,.82,'#ffffff','#123c2a');
-    tag.position.set(0,3.05,0);tag.scale.set(6.8,1.42,1);
+    tag.position.set(0,2.35,0);tag.scale.set(3.15,.66,1);
     tag.userData.isNameLabel=true;tag.visible=labelsVisible;
     model.add(tag);model.userData.nameTag=tag;model.userData.nameTagText=text;
   }
@@ -1717,13 +1717,17 @@ renderAll();
     if(!batterModel||!batterBat)return Promise.resolve();
     const start=performance.now(),home={...batterModel.userData.batHome},baseYaw=batterModel.position.x>0?Math.PI:0,homeX=batterModel.position.x,handSign=batterModel.userData.isLeftHanded?-1:1;
     return new Promise(resolve=>{
+      let impactResolved=false;
       function frame(now){
-        const t=Math.min(1,(now-start)/900),load=Math.max(0,Math.min(1,t/.28)),swing=t<.28?0:t<.68?Math.sin((t-.28)/.4*Math.PI/2):1-Math.max(0,(t-.68)/.32);
+        const t=Math.min(1,(now-start)/720),load=Math.max(0,Math.min(1,t/.20));
+        const swing=t<.16?0:t<.46?Math.sin((t-.16)/.30*Math.PI/2):t<.72?1-(t-.46)/.26*.35:Math.max(0,.65-(t-.72)/.28*.65);
         const stride=Math.sin(load*Math.PI/2);
         batterBat.rotation.z=home.z-swing*2.05*handSign;batterBat.rotation.x=home.x+Math.sin(swing*Math.PI)*.22*handSign;
         batterModel.rotation.y=baseYaw+swing*.32*handSign;batterModel.position.x=homeX-stride*.16;
+        // 打球判定をスイングのインパクト時点に合わせ、打球演出を同時に開始できるようにする。
+        if(t>=.46&&!impactResolved){impactResolved=true;resolve();}
         if(t<1)requestAnimationFrame(frame);
-        else{batterBat.rotation.set(home.x,home.y,home.z);batterModel.rotation.y=baseYaw;batterModel.position.x=homeX;resolve();}
+        else{batterBat.rotation.set(home.x,home.y,home.z);batterModel.rotation.y=baseYaw;batterModel.position.x=homeX;if(!impactResolved)resolve();}
       }
       requestAnimationFrame(frame);
     });
@@ -1785,8 +1789,8 @@ renderAll();
   window.setMatchCameraMode=function(mode,options={}){
     if(!stadiumReady||!camera)return;
     matchCameraMode=mode;
-    // Close-up name sprites were filling the mobile screen, so hide name tags during live play.
-    playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=false;});
+    // Live play keeps compact player-name tags visible so the teams remain identifiable.
+    playerGroup?.traverse(obj=>{if(obj.userData?.isNameLabel)obj.visible=labelsVisible;});
     if(mode==='pitch'){
       // Pitcher-back view with enough distance to show pitcher, batter and catcher.
       camera.fov=58;camera.position.set(0,6.5,1.5);camera.lookAt(0,1.7,34);
