@@ -989,7 +989,7 @@ renderAll();
     addLog('フォアボール！');
     checkWalkOff();
   }
-  function nextBatter(side){mg.batIndex[side]=(mg.batIndex[side]+1)%6;}
+  function nextBatter(side){mg.batIndex[side]=(mg.batIndex[side]+1)%6;if(mg.activeDecisionCommands){mg.activeDecisionCommands=null;mg.activeDecisionId=null;}}
   function finishAtBat(){mg.balls=0;mg.strikes=0;if(mg.activeDecisionCommands){mg.activeDecisionCommands=null;mg.activeDecisionId=null;}}
   function endHalf(){
     const endedHalf=mg.half;
@@ -1040,7 +1040,7 @@ renderAll();
     const runners=mg.bases.map((runner,i)=>runner===null||runner===undefined?null:['一塁','二塁','三塁'][i]).filter(Boolean);
     const runnerText=runners.length?runners.join('・'):'なし';
     const scoreText=`${teamName()} ${mg.scores[0]}－${mg.scores[1]} CPU`;
-    byId('matchDecisionTitle').textContent=mg.half===0?'チャンス！攻撃の指示':'ピンチ！守備の指示';
+    byId('matchDecisionTitle').textContent=online.mode==='offline'?(mg.half===0?'チャンス！攻撃の指示':'ピンチ！守備の指示'):'オンライン対戦：両チームの指示';
     byId('matchDecisionText').textContent=`${mg.inning}回${mg.half===0?'表':'裏'}　${scoreText}\n${mg.outs}アウト　B${mg.balls}・S${mg.strikes}\n走者：${runnerText}\n打者：${batter?.name||'---'} ／ 投手：${pitcher?.name||'---'}`;
     byId('matchStatus').textContent='重要場面のため試合を一時停止中です。指示を選んで再開してください。';
     byId('matchStatus').className='match-status warn';render();
@@ -1174,15 +1174,16 @@ renderAll();
   function renderOnlineDecisionControls(){
     const box=byId('onlineDecisionControls');
     if(!box)return;
+    byId('matchDecisionResume').style.display=online.mode==='offline'?'':'none';
+    byId('matchView')?.classList.toggle('online-match',online.mode!=='offline');
     if(online.mode==='offline'||!mg?.paused||!mg.importantPause){box.classList.remove('active');return;}
     box.classList.add('active');
-    byId('matchView')?.classList.toggle('online-match',online.mode!=='offline');
     const decision=online.roomData?.decision;
     const role=online.mode==='host'?'host':'guest';
     const myChoice=decision?.choices?.[role];
     if(box.dataset.decisionId!==String(decision?.id||mg.decisionId||'')){
       box.dataset.decisionId=String(decision?.id||mg.decisionId||'');
-      box.innerHTML='<div class="online-decision-grid"><div><label for="onlineDecisionBat">攻撃指示</label><select id="onlineDecisionBat"><option value="random">おまかせ（ランダム）</option><option value="normal">通常</option><option value="contact">ミート重視</option><option value="power">強振</option><option value="patient">慎重</option><option value="aggressive">積極</option></select></div><div><label for="onlineDecisionPitch">投球</label><select id="onlineDecisionPitch"><option value="random">おまかせ（ランダム）</option><option value="fast">ストレート</option><option value="curve">カーブ</option><option value="slider">スライダー</option><option value="fork">フォーク</option></select></div><div><label for="onlineDecisionCourse">コース</label><select id="onlineDecisionCourse"><option value="random">おまかせ（ランダム）</option><option value="center">真ん中</option><option value="high">高め</option><option value="low">低め</option><option value="inside">内角</option><option value="outside">外角</option></select></div></div><button type="button" id="onlineDecisionSubmit" class="decision-submit">この指示を送信</button><div id="onlineDecisionStatus" class="online-decision-status"></div>';
+      box.innerHTML='<p>攻撃指示は自チームの攻撃時、投球・コースは自チームの守備時に使われます。「おまかせ」はランダムです。</p><div class="online-decision-grid"><div><label for="onlineDecisionBat">攻撃指示</label><select id="onlineDecisionBat"><option value="random">おまかせ（ランダム）</option><option value="normal">通常</option><option value="contact">ミート重視</option><option value="power">強振</option><option value="patient">慎重</option><option value="aggressive">積極</option></select></div><div><label for="onlineDecisionPitch">投球</label><select id="onlineDecisionPitch"><option value="random">おまかせ（ランダム）</option><option value="fast">ストレート</option><option value="curve">カーブ</option><option value="slider">スライダー</option><option value="fork">フォーク</option></select></div><div><label for="onlineDecisionCourse">コース</label><select id="onlineDecisionCourse"><option value="random">おまかせ（ランダム）</option><option value="center">真ん中</option><option value="high">高め</option><option value="low">低め</option><option value="inside">内角</option><option value="outside">外角</option></select></div></div><button type="button" id="onlineDecisionSubmit" class="decision-submit">この指示を送信</button><div id="onlineDecisionStatus" class="online-decision-status"></div>';
     }
     if(myChoice?.submitted){
       byId('onlineDecisionStatus').textContent='あなたの指示：送信済み。相手の指示を待っています。';
@@ -1275,6 +1276,7 @@ renderAll();
         online.lastAnimationSeq=Number(data.animation.seq);
         queueGuestOnlineAnimation(data.animation);
       }
+      renderOnlineDecisionControls();
       updateOnlineControls();
     };
     online.roomRef.on('value',onlineListener,error=>onlineStatus('ルーム接続エラー：'+error.message,true));
