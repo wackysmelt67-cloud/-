@@ -811,7 +811,10 @@ renderAll();
     try{
       if(animation.type==='pitch')await window.playPitchAnimation?.({course:p.course,pitchType:p.pitchType});
       else if(animation.type==='swing')await window.playBatterSwing?.();
-      else if(animation.type==='fielding')await window.playFieldingAnimation?.({bases:p.bases,half:p.half,kind:p.kind,direction:p.direction});
+      else if(animation.type==='fielding'){
+        if(p.kind==='hit'||p.kind==='grounder')playBatContactSound(p.kind==='grounder'?'grounder':p.bases===4?'homer':p.bases>=2?'line':'fly');
+        await window.playFieldingAnimation?.({bases:p.bases,half:p.half,kind:p.kind,direction:p.direction,outcome:p.outcome});
+      }
       else if(animation.type==='running')await window.playRunningAnimation?.({half:p.half,bases:p.bases,oldBases:p.oldBases});
     }catch(e){console.warn('ゲスト側の演出再生に失敗しました',e);}
   }
@@ -1653,7 +1656,7 @@ renderAll();
     }
     const tag=addTextSprite(text,0,0,0,4.7,.82,'#ffffff','#123c2a');
     tag.position.set(0,2.35,0);tag.scale.set(3.15,.66,1);
-    tag.userData.isNameLabel=true;tag.visible=labelsVisible;
+    tag.userData.isNameLabel=true;tag.visible=labelsVisible&&matchCameraMode!=='pitch';
     model.add(tag);model.userData.nameTag=tag;model.userData.nameTagText=text;
   }
   function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
@@ -1753,6 +1756,7 @@ renderAll();
     const cost=window.yosephCurrentCost?.()??0;
     const overlay=document.getElementById('stadiumOverlay');
     overlay.innerHTML=`チーム：${escapeText(teamName)}<br>編成：${current.length} / 6人　・　コスト：${cost} / 60`;
+    applyNameLabelVisibility();
   }
   window.updateMatchSceneNames=function({batter='打者',pitcher='投手',runners=[]}={}){
     setModelLabel(batterModel,batter);setModelLabel(pitcherModel,pitcher);
