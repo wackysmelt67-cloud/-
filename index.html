@@ -815,7 +815,7 @@ renderAll();
       if(animation.type==='pitch')await window.playPitchAnimation?.({course:p.course,pitchType:p.pitchType});
       else if(animation.type==='swing')await window.playBatterSwing?.();
       else if(animation.type==='fielding'){
-        if(p.kind==='hit'||p.kind==='grounder')playBatContactSound(p.kind==='grounder'?'grounder':p.bases===4?'homer':p.bases>=2?'line':'fly');
+        if(p.kind==='hit'||p.kind==='grounder'||p.kind==='out')playBatContactSound(p.kind==='grounder'||p.trajectory==='grounder'?'grounder':p.bases===4?'homer':p.trajectory==='line'?'line':'fly');
         await window.playFieldingAnimation?.({bases:p.bases,half:p.half,kind:p.kind,direction:p.direction,trajectory:p.trajectory,outcome:p.outcome});
       }
       else if(animation.type==='running')await window.playRunningAnimation?.({half:p.half,bases:p.bases,oldBases:p.oldBases});
@@ -1213,6 +1213,7 @@ renderAll();
         const grounderOut=Math.random()<outChance,kind=grounder?'grounder':'out';
         const catchFailed=!grounder&&!fine&&Math.random()<clamp((1-outChance)*.45,.025,.12);
         const fieldOutcome=grounder?(grounderOut?'out':'safe'):(catchFailed?'error':'out');
+        playBatContactSound(trajectory==='grounder'?'grounder':trajectory==='line'?'line':'fly');
         publishOnlineAnimation('fielding',{bases:1,half:side,kind,direction,trajectory,outcome:fieldOutcome});
         const fielderName=await (window.playFieldingAnimation?.({bases:1,half:side,kind,direction,trajectory,outcome:fieldOutcome})||Promise.resolve('守備選手'));
         mg.stats[side][batterIdx].ab++;
