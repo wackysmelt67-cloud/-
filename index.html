@@ -435,7 +435,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <div id="onlineRoomStatus" class="online-room-status">オンライン対戦を始めるには、ルームを作成するか友達のコードで参加してください。</div>
       </div>
       <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
-      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchScoreboard" class="match-scoreboard">0－0　1回表</div><button id="matchLineupsToggle" class="match-lineups-toggle" type="button" onclick="document.getElementById('matchLineups').classList.toggle('lineups-open')">打順を見る</button><div id="matchLineups" class="match-lineups"></div><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls" class="match-overlay-controls"></div></div>
+      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchScoreboard" class="match-scoreboard">0－0　1回表</div><button id="matchLineupsToggle" class="match-lineups-toggle" type="button" onclick="document.getElementById('matchLineups').classList.toggle('lineups-open')">打順を見る</button><div id="matchLineups" class="match-lineups"></div><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls" class="match-overlay-controls"></div><div id="homerunComic" aria-live="polite">カッキーン!!</div></div>
       <span id="matchAutoControlsHome"></span><div id="matchAutoControls" class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
       <div id="matchDecisionPanelHome"></div>
       <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3 id="matchDecisionTitle">重要場面：監督の指示</h3><p id="matchDecisionText">状況を確認して指示を選んでください。</p><div id="onlineDecisionControls" class="online-decision-controls"></div><button id="matchDecisionResume">指示を決定して試合再開</button></div>
@@ -1938,7 +1938,7 @@ renderAll();
     }
     const primary=fielders.map(model=>({model,distance:model.position.distanceTo(destination)}))
       .filter(entry=>entry.model.visible).sort((a,b)=>a.distance-b.distance)[0];
-    if(!primary)return Promise.resolve();
+    if(!primary){if(homerSpotlight){scene.remove(homerSpotlight);homerSpotlight.geometry.dispose();homerSpotlight.material.dispose();}if(homerLight)scene.remove(homerLight);return Promise.resolve();}
     window.setMatchCameraMode?.('defense',{direction,position:primary.model.position});
     // 守備は担当野手1人だけが打球へ走り、グラブを出して捕球する。
     const model=primary.model,original=model.position.clone(),originalRotation=model.rotation.clone();
