@@ -443,7 +443,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <div class="field"><label for="matchPitchCourse">投球コース</label><select id="matchPitchCourse"><option value="center">真ん中</option><option value="high">高め</option><option value="low">低め</option><option value="inside">内角</option><option value="outside">外角</option></select></div>
       </div>
       <div class="match-actions"><button id="matchNextPitch" disabled>次の1球（手動）</button></div>
-      <p class="note">試合は自動進行します。二塁・三塁に走者がいる重要場面では自動停止し、指示を選んで再開できます。「試合を一時停止」で任意のタイミングでも止められます。現在の3D球場は守備配置プレビューで、試合中の選手の3D動作は今後の実装項目です。</p>
+      <p class="note">試合は自動進行します。二塁・三塁に走者がいるチャンス・ピンチではオンラインの両プレイヤーがそれぞれ指示を送信して再開します。「おまかせ」はランダム指示です。重要場面以外の打撃・投球・コースもランダムに選ばれます。「試合を一時停止」で任意のタイミングでも止められます。</p>
     </div>
     <div class="panel"><h2>試合経過</h2><div id="matchLog" class="match-log">試合開始を押してください。</div></div>
     <div class="panel hidden" id="matchResult"><h2>試合結果</h2><div id="matchResultText"></div></div>
