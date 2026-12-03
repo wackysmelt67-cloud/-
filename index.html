@@ -1287,8 +1287,18 @@ renderAll();
         // 打球と同時に走者をスタート。守備と走塁を並行して見せ、送球が終わってから結果を確定する。
         const fieldingPromise=window.playFieldingAnimation?.({bases,half:side,kind:fieldingKind,direction,trajectory,outcome:fieldingOutcome})||Promise.resolve('守備選手');
         const runningPromise=window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve();
-        const fielderName=await fieldingPromise;
-        await runningPromise;
+        // アニメーション内で例外などが起きても試合進行が永久停止しないよう、両方の完了を監視して上限時間を設ける。
+        let animationTimer;
+        const animationResults=await Promise.race([
+          Promise.all([
+            Promise.resolve(fieldingPromise).catch(error=>{console.warn('守備アニメーションをスキップ:',error);return '守備選手';}),
+            Promise.resolve(runningPromise).catch(error=>{console.warn('走塁アニメーションをスキップ:',error);return null;})
+          ]),
+          new Promise(resolve=>{animationTimer=setTimeout(()=>{console.warn('打球アニメーションがタイムアウトしました。試合進行を再開します。');resolve(['守備選手',null]);},6500);})
+        ]);
+        clearTimeout(animationTimer);
+        const fielderName=animationResults?.[0]||'守備選手';
+        window.setMatchCameraMode?.('pitch');
         // 無走者のゴロ性単打では、一塁送球が打者走者に間に合うかを走力・守備力・肩で判定。
         const defenseRoster=mg.teams[side===0?1:0]||[];
         const defenseAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(player(slot.playerId),'defense'),0)/defenseRoster.length:50;
