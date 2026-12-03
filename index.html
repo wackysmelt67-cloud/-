@@ -1830,6 +1830,46 @@ renderAll();
     tag.userData.isNameLabel=true;tag.visible=true;
     model.add(tag);model.userData.nameTag=tag;model.userData.nameTagText=text;
   }
+  // 肥後くんの2Dキャラクター試作。既存の3Dフィールド・試合判定はそのまま使う。
+  function createHigoSprite(group,cpu=false){
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=768;
+    const c=canvas.getContext('2d');
+    const outline='#30251f',skin='#d8a77e',jersey=cpu?'#172d55':'#f7f8fb',trim=cpu?'#f5f6fa':'#183765',pants=cpu?'#f1f2f3':'#f7f8fb';
+    const path=(fn,fill,stroke=outline,lw=12)=>{c.beginPath();fn();if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.lineWidth=lw;c.lineJoin='round';c.lineCap='round';c.strokeStyle=stroke;c.stroke();}};
+    const round=(x,y,w,h,r,fill,stroke=outline,lw=12)=>{c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();if(stroke){c.lineWidth=lw;c.strokeStyle=stroke;c.stroke();}};
+    path(()=>{c.moveTo(155,620);c.lineTo(245,620);c.lineTo(238,690);c.lineTo(145,690);c.closePath();},pants);
+    path(()=>{c.moveTo(270,620);c.lineTo(357,620);c.lineTo(370,690);c.lineTo(275,690);c.closePath();},pants);
+    round(120,675,135,55,18,'#172d49');round(270,675,135,55,18,'#172d49');
+    c.strokeStyle='#d8e0e8';c.lineWidth=8;c.beginPath();c.moveTo(145,700);c.lineTo(230,700);c.moveTo(295,700);c.lineTo(380,700);c.stroke();
+    path(()=>{c.moveTo(155,365);c.lineTo(92,415);c.lineTo(115,535);c.lineTo(168,520);c.lineTo(178,440);},jersey);
+    path(()=>{c.moveTo(355,365);c.lineTo(420,415);c.lineTo(397,535);c.lineTo(344,520);c.lineTo(334,440);},jersey);
+    path(()=>{c.moveTo(160,345);c.quadraticCurveTo(256,310,352,345);c.lineTo(372,570);c.quadraticCurveTo(256,605,140,570);c.closePath();},jersey);
+    c.fillStyle=trim;c.fillRect(100,505,65,20);c.fillRect(347,505,65,20);
+    path(()=>{c.moveTo(215,337);c.lineTo(256,372);c.lineTo(297,337);},null,trim,18);
+    c.fillStyle=trim;c.fillRect(249,370,14,190);
+    c.fillStyle=trim;c.fillRect(148,570,216,22);round(239,568,34,28,4,'#c5a65a',outline,6);
+    path(()=>{c.ellipse(256,220,125,142,0,0,Math.PI*2);},skin);
+    path(()=>{c.ellipse(132,235,25,42,0,0,Math.PI*2);},skin);
+    path(()=>{c.ellipse(380,235,25,42,0,0,Math.PI*2);},skin);
+    path(()=>{c.moveTo(137,188);c.lineTo(125,112);c.lineTo(180,145);c.lineTo(190,75);c.lineTo(232,132);c.lineTo(266,58);c.lineTo(291,132);c.lineTo(345,82);c.lineTo(343,154);c.lineTo(380,130);c.lineTo(370,204);c.closePath();},'#30251f');
+    round(143,198,105,58,18,'#090d16','#201b18',9);round(264,198,105,58,18,'#090d16','#201b18',9);
+    c.fillStyle=trim;c.fillRect(243,218,28,13);
+    c.strokeStyle='#090d16';c.lineWidth=13;c.beginPath();c.moveTo(145,214);c.lineTo(113,202);c.moveTo(367,214);c.lineTo(400,202);c.stroke();
+    c.strokeStyle='#211a17';c.lineWidth=15;c.lineCap='round';c.beginPath();c.moveTo(160,178);c.lineTo(226,171);c.moveTo(286,171);c.lineTo(352,178);c.stroke();
+    path(()=>{c.ellipse(256,275,17,22,0,0,Math.PI*2);},'#c58d6b',outline,7);
+    path(()=>{c.moveTo(208,300);c.quadraticCurveTo(256,340,304,300);},'#542b25',outline,9);
+    round(229,300,27,34,4,'#fffdf4',null);round(257,300,27,34,4,'#fffdf4',null);
+    path(()=>{c.moveTo(140,151);c.quadraticCurveTo(155,58,256,60);c.quadraticCurveTo(355,58,372,151);c.lineTo(140,151);},cpu?'#172d55':'#f7f8fb');
+    path(()=>{c.moveTo(137,145);c.quadraticCurveTo(256,177,379,145);c.quadraticCurveTo(330,187,170,177);},trim);
+    c.fillStyle=trim;c.fillRect(247,77,18,28);
+    c.font='bold 78px Arial';c.textAlign='center';c.textBaseline='middle';c.lineWidth=9;c.strokeStyle=cpu?'#f7f8fb':'#183765';c.strokeText('4',256,455);c.fillStyle=cpu?'#f7f8fb':'#183765';c.fillText('4',256,455);
+    c.globalAlpha=.16;c.fillStyle='#ffffff';c.beginPath();c.ellipse(215,230,18,65,-.2,0,Math.PI*2);c.fill();c.globalAlpha=1;
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+    sprite.position.set(0,1.24,.05);sprite.scale.set(2.05,3.08,1);sprite.renderOrder=20;
+    group.add(sprite);group.userData.spriteCharacter=sprite;group.userData.spriteTexture=texture;
+    return sprite;
+  }
   function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
     const group=new THREE.Group();
     const isHigo=player?.id==='higo';
@@ -1912,7 +1952,12 @@ renderAll();
       const seg=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.025),numberMat);m.position.set(x,y,0);m.castShadow=true;g.add(m);};
       seg(.065,.25,-.075,.06);seg(.19,.06,.015,.16);seg(.065,.22,.09,-.015);seg(.20,.06,.015,-.08);
     };
-    if(isHigo){makeFour(.365,0);makeFour(-.365,Math.PI);}
+    if(isHigo){
+      makeFour(.365,0);makeFour(-.365,Math.PI);
+      // まず肥後くんだけ2Dスプライト化。旧3Dパーツは残して比較・復帰可能にする。
+      group.children.forEach(child=>{child.visible=false;});
+      createHigoSprite(group,cpu);
+    }
     group.position.set(position[0],position[1],position[2]);
     group.scale.setScalar(empty?.86:isHigo?1.32:1.25);
     if(cpu)group.rotation.y=Math.PI;
