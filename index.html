@@ -1277,34 +1277,54 @@ renderAll();
         }
         playBatContactSound(grounderHit?'grounder':bases===4?'homer':bases===2||bases===3?'line':'fly');
         const fieldingError=bases===1&&Math.random()<.06;
-        mg.stats[side][batterIdx].ab++;if(!fieldingError){mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;}
+        mg.stats[side][batterIdx].ab++;
         const oldBases=mg.bases.slice();
-        const runs=advanceHit(bases,side,batterIdx);
         const direction=Math.floor(Math.random()*6);
         const fieldingKind=grounderHit?'grounder':'hit';
-        publishOnlineAnimation('fielding',{bases,half:side,kind:fieldingKind,direction,trajectory,outcome:grounderHit?'safe':undefined});
-        const fielderName=await (window.playFieldingAnimation?.({bases,half:side,kind:fieldingKind,direction,trajectory,outcome:grounderHit?'safe':undefined})||Promise.resolve('守備選手'));
-        const hitName=['','ヒット','ツーベース','スリーベース','ホームラン'][bases];
-        const basesLoaded=oldBases.every(r=>r!==null&&r!==undefined);
-        const leadoff=batterIdx===mg.inningStartBatIndex[side]&&mg.outs===0&&oldBases.every(r=>r===null||r===undefined);
-        let resultLabel='';
-        if(fieldingError){resultLabel=`${fielderName||'守備選手'}のエラー！`;showPlayCall(resultLabel,'fine-play');}
-        else if(bases===4){
-          resultLabel=basesLoaded?'満塁ホームラン！':leadoff?'先頭打者ホームラン！':runs>=3?'3ランホームラン！':runs===2?'2ランホームラン！':'ホームラン！';
-          showPlayCall(`${resultLabel} ${batter.name}`,'home-run');
-        }else if(runs>=2){
-          resultLabel=runs===2?'タイムリーツーラン！':runs===3?'タイムリースリーラン！':`${runs}点タイムリー！`;
-          showPlayCall(`${resultLabel} ${hitName}！`);
-        }else if(runs===1){
-          resultLabel=`タイムリー${hitName}！`;
-          showPlayCall(resultLabel);
-        }else{
-          resultLabel=`${hitName}！`;
-          showPlayCall(resultLabel);
-        }
+        const fieldingOutcome=grounderHit?(fieldingError?'safe':'race'):undefined;
+        publishOnlineAnimation('fielding',{bases,half:side,kind:fieldingKind,direction,trajectory,outcome:fieldingOutcome});
         publishOnlineAnimation('running',{half:side,bases,oldBases});
-        await (window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve());
-        addLog(`${batter.name}：${resultLabel}${runs?`（${runs}点）`:''}`);
+        // 打球と同時に走者をスタート。守備と走塁を並行して見せ、送球が終わってから結果を確定する。
+        const fieldingPromise=window.playFieldingAnimation?.({bases,half:side,kind:fieldingKind,direction,trajectory,outcome:fieldingOutcome})||Promise.resolve('守備選手');
+        const runningPromise=window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve();
+        const fielderName=await fieldingPromise;
+        await runningPromise;
+        // 無走者のゴロ性単打では、一塁送球が打者走者に間に合うかを走力・守備力・肩で判定。
+        const defenseRoster=mg.teams[side===0?1:0]||[];
+        const defenseAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(player(slot.playerId),'defense'),0)/defenseRoster.length:50;
+        const armAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(player(slot.playerId),'arm'),0)/defenseRoster.length:50;
+        const emptyBases=oldBases.every(r=>r===null||r===undefined);
+        const throwOut=grounderHit&&bases===1&&emptyBases&&!fieldingError&&Math.random()<clamp(.18+(defenseAverage-50)*.002+(armAverage-50)*.002-(stat(batter,'speed')-50)*.003,.05,.38);
+        let runs=0,resultLabel='';
+        if(throwOut){
+          mg.outs++;mg.stats[side][batterIdx].outs++;
+          resultLabel='一塁送球アウト！';
+          showPlayCall(resultLabel);
+          addLog(batter.name+'：ゴロ。一塁へ送球、間に合ってアウト！');
+        }else{
+          runs=advanceHit(bases,side,batterIdx);
+          if(!fieldingError){mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;}
+          const hitName=['','ヒット','ツーベース','スリーベース','ホームラン'][bases];
+          const basesLoaded=oldBases.every(r=>r!==null&&r!==undefined);
+          const leadoff=batterIdx===mg.inningStartBatIndex[side]&&mg.outs===0&&emptyBases;
+          if(fieldingError){resultLabel=(fielderName||'守備選手')+'のエラー！';showPlayCall(resultLabel,'fine-play');}
+          else if(bases===4){
+            resultLabel=basesLoaded?'満塁ホームラン！':leadoff?'先頭打者ホームラン！':runs>=3?'3ランホームラン！':runs===2?'2ランホームラン！':'ホームラン！';
+            showPlayCall(resultLabel+' '+batter.name,'home-run');
+          }else if(runs>=2){
+            resultLabel=runs===2?'タイムリーツーラン！':runs===3?'タイムリースリーラン！':runs+'点タイムリー！';
+            showPlayCall(resultLabel+' '+hitName+'！');
+          }else if(runs===1){
+            resultLabel='タイムリー'+hitName+'！';
+            showPlayCall(resultLabel);
+          }else{
+            resultLabel=hitName+'！';
+            showPlayCall(resultLabel);
+          }
+          addLog(batter.name+'：'+resultLabel+(runs?'（'+runs+'点）':''));
+        }
+        // 走塁中は塁を確定させない。結果が出たあとで塁上の選手位置を同期。
+        window.syncMatchScene?.(side,mg.bases);
         nextBatter(side);finishAtBat();
       }else if(roll<contact*.82+.12){
         mg.strikes=Math.min(2,mg.strikes+1);showPlayCall('ファウル！');addLog('ファウル。');
