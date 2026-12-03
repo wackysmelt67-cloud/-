@@ -1904,7 +1904,7 @@ renderAll();
     group.scale.setScalar(empty?.86:isHigo?1.32:1.25);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
-    if(!empty)setModelLabel(group,slotNumber?\u0060${slotNumber}番 ${player.name}\u0060:player.name);
+    if(!empty)setModelLabel(group,slotNumber?(slotNumber+'番 '+player.name):player.name);
     return group;
   }
 
