@@ -2194,8 +2194,8 @@ renderAll();
         new THREE.Vector3(destination.x*.72,23,destination.z*.72+startBall.z*.28),new THREE.Vector3(beyond.x,8,beyond.z),
         new THREE.Vector3(beyond.x,1.2,beyond.z-12)
       ]:trajectory==='fly'?[
-        startBall.clone(),new THREE.Vector3(destination.x*.28,11,destination.z*.35+startBall.z*.65),
-        new THREE.Vector3(destination.x*.72,8,destination.z*.72+startBall.z*.28),new THREE.Vector3(beyond.x,1.2,beyond.z)
+        startBall.clone(),new THREE.Vector3(destination.x*.28,18,destination.z*.35+startBall.z*.65),
+        new THREE.Vector3(destination.x*.72,13,destination.z*.72+startBall.z*.28),new THREE.Vector3(beyond.x,1.2,beyond.z)
       ]:[
         startBall.clone(),new THREE.Vector3(destination.x*.35,4.6,destination.z*.45+startBall.z*.55),
         new THREE.Vector3(destination.x*.78,3.2,destination.z*.78+startBall.z*.22),new THREE.Vector3(beyond.x,.45,beyond.z)
@@ -2222,16 +2222,16 @@ renderAll();
           if(t>=.985)showHomerLandingLight();
         }else if(isGroundBall){
           // ゴロ：アウトなら捕球して一塁送球、安打なら捕り損ねて低く抜ける。
-          const groundStart=new THREE.Vector3(0,.32,36),groundEnd=destinationGround.clone();groundEnd.y=.24;
+          const groundStart=new THREE.Vector3(0,.34,36),groundEnd=destinationGround.clone();groundEnd.y=.34;
           if(outcome==='safe'){
-            const rollEnd=destinationGround.clone().add(travelDirection.clone().multiplyScalar(16));rollEnd.y=.22;
+            const rollEnd=destinationGround.clone().add(travelDirection.clone().multiplyScalar(16));rollEnd.y=.34;
             const rollT=Math.min(1,t/.72),rollEase=rollT*rollT*(3-2*rollT);
             ball.position.lerpVectors(groundStart,rollEnd,rollEase);
-            ball.position.y+=Math.abs(Math.sin(rollT*Math.PI*4))*.07;
+            ball.position.y+=Math.abs(Math.sin(rollT*Math.PI*4))*.025;
           }else if(t<.48){
             const rollT=t/.48;
             ball.position.lerpVectors(groundStart,groundEnd,rollT);
-            ball.position.y+=Math.abs(Math.sin(rollT*Math.PI*3))*.10;
+            ball.position.y+=Math.abs(Math.sin(rollT*Math.PI*3))*.025;
           }else if(t<.62){
             ball.position.copy(model.localToWorld(new THREE.Vector3(-.57,.82,.16)));
           }else if(t<.90){
