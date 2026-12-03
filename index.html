@@ -1832,34 +1832,79 @@ renderAll();
   }
   function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
     const group=new THREE.Group();
-    const jersey=material(empty?'#9ba99e':cpu?'#e4e7e5':'#174f9a');
-    const pants=material(cpu?'#d9dfdd':'#f2f3ed');
-    const skin=material('#d5a77f');
-    const cap=material(cpu?'#64716a':'#153f79');
-    const shoe=material('#202823');
+    const isHigo=player?.id==='higo';
+    // チームカラー：自チームは白、CPUは紺。選手の顔まわりは個別に作り込む。
+    const jersey=material(empty?'#9ba99e':cpu?'#172d55':'#f7f8fb');
+    const pants=material(cpu?'#f1f2f3':'#f7f8fb');
+    const skin=material(isHigo?'#d8a77e':'#d5a77f');
+    const cap=material(cpu?'#172d55':'#f7f8fb');
+    const trim=material(cpu?'#f5f6fa':'#183765');
+    const shoe=material('#172d49');
+    const hair=material('#30251f');
+    const sunglass=material('#090d16',.28);
     const addMesh=(geo,mat,x,y,z)=>{const m=new THREE.Mesh(geo,mat);m.position.set(x,y,z);m.castShadow=true;group.add(m);return m;};
-    // Legs and shoes.
-    const leftLeg=addMesh(new THREE.CylinderGeometry(.14,.12,.66,8),pants,-.17,.42,0);
-    const rightLeg=addMesh(new THREE.CylinderGeometry(.14,.12,.66,8),pants,.17,.42,0);
+    const addSphere=(x,y,z,sx,sy,sz,mat)=>{const m=addMesh(new THREE.SphereGeometry(1,16,12),mat,x,y,z);m.scale.set(sx,sy,sz);return m;};
+    // 脚・スパイク
+    const leftLeg=addMesh(new THREE.CylinderGeometry(.14,.12,.62,9),pants,-.17,.39,0);
+    const rightLeg=addMesh(new THREE.CylinderGeometry(.14,.12,.62,9),pants,.17,.39,0);
     group.userData.runningLegs={left:leftLeg,right:rightLeg};
-    addMesh(new THREE.BoxGeometry(.32,.13,.48),shoe,-.17,.09,.08);
-    addMesh(new THREE.BoxGeometry(.32,.13,.48),shoe,.17,.09,.08);
-    // Torso, sleeves, arms, head, and cap: a clean 2–3-heads-tall placeholder style.
-    const torso=addMesh(new THREE.CylinderGeometry(.28,.34,.76,10),jersey,0,1.14,0);
-    const leftArm=addMesh(new THREE.CylinderGeometry(.105,.12,.62,8),jersey,-.38,1.18,0);leftArm.rotation.z=-.22;
-    const rightArm=addMesh(new THREE.CylinderGeometry(.105,.12,.62,8),jersey,.38,1.18,0);rightArm.rotation.z=.22;
-    group.userData.pitchArm=rightArm;
-    group.userData.fieldingTorso=torso;group.userData.fieldingArms={left:leftArm,right:rightArm};
-    const glove=addMesh(new THREE.BoxGeometry(.30,.16,.25),material('#8b5a32'),-.57,.82,.16);glove.rotation.z=-.25;
-    addMesh(new THREE.SphereGeometry(.27,14,12),skin,0,1.78,0);
-    addMesh(new THREE.CylinderGeometry(.29,.29,.12,12),cap,0,2.01,0);
-    const brim=addMesh(new THREE.BoxGeometry(.42,.055,.23),cap,0,1.99,.22);
-    addMesh(new THREE.BoxGeometry(.10,.36,.035),material('#ffffff'),0,1.13,.35);
+    addMesh(new THREE.BoxGeometry(.34,.14,.48),shoe,-.17,.08,.08);
+    addMesh(new THREE.BoxGeometry(.34,.14,.48),shoe,.17,.08,.08);
+    // 胴体とユニフォームの襟・前立て・袖
+    const torso=addMesh(new THREE.CylinderGeometry(.30,.35,.72,12),jersey,0,1.10,0);
+    const leftArm=addMesh(new THREE.CylinderGeometry(.11,.13,.58,9),jersey,-.38,1.12,0);leftArm.rotation.z=-.22;
+    const rightArm=addMesh(new THREE.CylinderGeometry(.11,.13,.58,9),jersey,.38,1.12,0);rightArm.rotation.z=.22;
+    group.userData.pitchArm=rightArm;group.userData.fieldingTorso=torso;group.userData.fieldingArms={left:leftArm,right:rightArm};
+    addMesh(new THREE.BoxGeometry(.055,.66,.025),trim,0,1.10,.337);
+    addMesh(new THREE.BoxGeometry(.28,.055,.035),trim,0,1.43,.31);
+    addMesh(new THREE.BoxGeometry(.30,.12,.25),material('#8b5a32'),-.57,.78,.16).rotation.z=-.25;
+    // 頭はゲーム内でも顔が見えるよう少し大きめに。
+    addSphere(0,1.76,0,isHigo?.37:.29,isHigo?.39:.30,isHigo?.31:.26,skin);
+    if(isHigo){
+      // 肥後くんの特徴：前髪の束、横髪、黒いスポーツサングラス。
+      addSphere(0,2.02,-.015,.37,.17,.30,hair);
+      for(let n=0;n<7;n++){
+        const x=-.29+n*.095;
+        const spike=addMesh(new THREE.ConeGeometry(.095,.25,7),hair,x,2.12-(Math.abs(n-3)*.018),.12);
+        spike.rotation.z=(n-3)*-.18;spike.rotation.x=-.20;
+      }
+      addSphere(-.34,1.80,-.01,.10,.22,.22,hair);
+      addSphere(.34,1.80,-.01,.10,.22,.22,hair);
+      // レンズを左右に分け、中央ブリッジとテンプルを追加。
+      addMesh(new THREE.BoxGeometry(.30,.135,.055),sunglass,-.16,1.82,.285);
+      addMesh(new THREE.BoxGeometry(.30,.135,.055),sunglass,.16,1.82,.285);
+      addMesh(new THREE.BoxGeometry(.08,.035,.06),trim,0,1.83,.29);
+      addMesh(new THREE.BoxGeometry(.10,.045,.045),sunglass,-.43,1.84,.13);
+      addMesh(new THREE.BoxGeometry(.10,.045,.045),sunglass,.43,1.84,.13);
+      // にっこりした口と、目立つ上の前歯2本。
+      addMesh(new THREE.BoxGeometry(.22,.045,.025),material('#542b25'),0,1.59,.292);
+      addMesh(new THREE.BoxGeometry(.085,.105,.035),material('#fffdf4'),-.045,1.625,.315);
+      addMesh(new THREE.BoxGeometry(.085,.105,.035),material('#fffdf4'),.045,1.625,.315);
+      // 太めの眉
+      const brow=material('#211a17');
+      const bl=addMesh(new THREE.BoxGeometry(.22,.045,.045),brow,-.17,1.96,.275);bl.rotation.z=.10;
+      const br=addMesh(new THREE.BoxGeometry(.22,.045,.045),brow,.17,1.96,.275);br.rotation.z=-.10;
+    }else{
+      addSphere(-.12,1.79,.255,.045,.06,.025,material('#29211e'));
+      addSphere(.12,1.79,.255,.045,.06,.025,material('#29211e'));
+    }
+    // 帽子：クラウン、つば、正面のJマーク風アクセント
+    addMesh(new THREE.SphereGeometry(.34,14,10,0,Math.PI*2,0,Math.PI/2),cap,0,2.04,0);
+    addMesh(new THREE.BoxGeometry(.46,.055,.28),trim,0,2.00,.22);
+    addMesh(new THREE.BoxGeometry(.12,.16,.035),trim,0,2.12,.285);
+    // 背番号4を前後にブロック形状で表示（フォント依存なし）。
+    const numberMat=cpu?material('#f7f8fb'):material('#183765');
+    const makeFour=(z,rot=0)=>{
+      const g=new THREE.Group();g.position.set(0,1.12,z);g.rotation.y=rot;group.add(g);
+      const seg=(w,h,x,y)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,.025),numberMat);m.position.set(x,y,0);m.castShadow=true;g.add(m);};
+      seg(.065,.25,-.075,.06);seg(.19,.06,.015,.16);seg(.065,.22,.09,-.015);seg(.20,.06,.015,-.08);
+    };
+    if(isHigo){makeFour(.365,0);makeFour(-.365,Math.PI);}
     group.position.set(position[0],position[1],position[2]);
-    group.scale.setScalar(empty?.86:1.25);
+    group.scale.setScalar(empty?.86:isHigo?1.32:1.25);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
-    if(!empty)setModelLabel(group,slotNumber?`${slotNumber}番 ${player.name}`:player.name);
+    if(!empty)setModelLabel(group,slotNumber?\u0060${slotNumber}番 ${player.name}\u0060:player.name);
     return group;
   }
 
