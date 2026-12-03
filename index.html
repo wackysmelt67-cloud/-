@@ -2009,7 +2009,7 @@ renderAll();
       }
       return pts[pts.length-1].clone();
     };
-    const duration=2700,startTime=performance.now(),sideModels=runnerModels[half]||[];
+    const duration=3600,startTime=performance.now(),sideModels=runnerModels[half]||[];
     const batterTorso=batterModel.userData.fieldingTorso,batterArms=batterModel.userData.fieldingArms,batterLegs=batterModel.userData.runningLegs;
     const runPose={torso:batterTorso?.rotation.clone(),leftArm:batterArms?.left.rotation.clone(),rightArm:batterArms?.right.rotation.clone(),leftLeg:batterLegs?.left.rotation.clone(),rightLeg:batterLegs?.right.rotation.clone()};
     const batterSteps=bases===4?4:Math.max(1,Math.min(3,bases));
@@ -2021,7 +2021,7 @@ renderAll();
     runnerMoves.forEach(({model})=>model.visible=true);batterModel.visible=true;
     return new Promise(resolve=>{
       function frame(now){
-        const t=Math.min(1,(now-startTime)/duration),ease=t*t*(3-2*t);
+        const t=Math.min(1,(now-startTime)/duration),travelT=Math.min(1,t/.88),ease=travelT*travelT*(3-2*travelT);
         batterModel.position.copy(pointAt(batterRoute,ease));
         batterModel.rotation.y=(half===0?Math.PI:0)+Math.sin(t*Math.PI*10)*.12;
         const stride=Math.sin(t*Math.PI*12);
@@ -2033,13 +2033,12 @@ renderAll();
         runnerMoves.forEach(({model,pts})=>{model.position.copy(pointAt(pts,ease));const legs=model.userData.runningLegs; if(legs){legs.left.rotation.x=Math.sin(t*Math.PI*12)*.55;legs.right.rotation.x=-Math.sin(t*Math.PI*12)*.55;}});
         if(t<1)requestAnimationFrame(frame);
         else{
-          batterModel.position.set(half===0?2.25:-2.25,0,34.2);
-          batterModel.rotation.y=half===0?Math.PI:0;
+          // 走者は判定が出るまで到達地点で待機。結果確定後のsyncMatchSceneで正式な塁位置へ配置する。
           if(batterTorso&&runPose.torso)batterTorso.rotation.copy(runPose.torso);
           if(batterArms?.left&&runPose.leftArm)batterArms.left.rotation.copy(runPose.leftArm);if(batterArms?.right&&runPose.rightArm)batterArms.right.rotation.copy(runPose.rightArm);
           if(batterLegs?.left&&runPose.leftLeg)batterLegs.left.rotation.copy(runPose.leftLeg);if(batterLegs?.right&&runPose.rightLeg)batterLegs.right.rotation.copy(runPose.rightLeg);
-          runnerMoves.forEach(({model})=>{const legs=model.userData.runningLegs;if(legs){legs.left.rotation.set(0,0,0);legs.right.rotation.set(0,0,0);}model.visible=false;});
-          window.syncMatchScene?.(half,[]);resolve();
+          runnerMoves.forEach(({model})=>{const legs=model.userData.runningLegs;if(legs){legs.left.rotation.set(0,0,0);legs.right.rotation.set(0,0,0);}});
+          resolve();
         }
       }
       requestAnimationFrame(frame);
@@ -2216,7 +2215,7 @@ renderAll();
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,18,14),ballMat);ball.castShadow=true;scene.add(ball);
     const startBall=new THREE.Vector3(0,1.45,36),start=performance.now(),duration=isHomeRun?4200:3600;
     const travelDirection=destination.clone().sub(startBall).normalize();
-    const followOffset=travelDirection.clone().multiplyScalar(-18);followOffset.y=10;
+    const followOffset=travelDirection.clone().multiplyScalar(-18);followOffset.y=trajectory==='fly'?15:10;
     let hitTrailCurve=null,beyond=null,outCurve=null;
     if(kind==='hit'&&!isGroundBall){
       const flightDir=destination.clone().sub(startBall).normalize();beyond=destination.clone().add(flightDir.multiplyScalar(isHomeRun?58:9));
@@ -2225,8 +2224,8 @@ renderAll();
         new THREE.Vector3(destination.x*.72,23,destination.z*.72+startBall.z*.28),new THREE.Vector3(beyond.x,8,beyond.z),
         new THREE.Vector3(beyond.x,1.2,beyond.z-12)
       ]:trajectory==='fly'?[
-        startBall.clone(),new THREE.Vector3(destination.x*.28,18,destination.z*.35+startBall.z*.65),
-        new THREE.Vector3(destination.x*.72,13,destination.z*.72+startBall.z*.28),new THREE.Vector3(beyond.x,1.2,beyond.z)
+        startBall.clone(),new THREE.Vector3(destination.x*.28,25,destination.z*.35+startBall.z*.65),
+        new THREE.Vector3(destination.x*.72,19,destination.z*.72+startBall.z*.28),new THREE.Vector3(beyond.x,1.2,beyond.z)
       ]:[
         startBall.clone(),new THREE.Vector3(destination.x*.35,4.6,destination.z*.45+startBall.z*.55),
         new THREE.Vector3(destination.x*.78,3.2,destination.z*.78+startBall.z*.22),new THREE.Vector3(beyond.x,.45,beyond.z)
@@ -2242,6 +2241,12 @@ renderAll();
         const t=Math.min(1,(now-start)/duration);
         const runT=Math.min(1,t/.62),runEase=runT*runT*(3-2*runT);
         model.position.lerpVectors(original,destinationGround,runEase);
+        const fielderLegs=model.userData.runningLegs;
+        if(fielderLegs){
+          const stride=Math.sin(Math.min(1,t/.72)*Math.PI*8)*.48*(t<.72?1:0);
+          fielderLegs.left.rotation.x=stride;
+          fielderLegs.right.rotation.x=-stride;
+        }
         model.rotation.y=Math.atan2(destination.x-original.x,destination.z-original.z);
         const reach=Math.max(0,Math.min(1,(t-.54)/.18));
         if(arms?.left)arms.left.rotation.z=(leftHome?.z??-.22)-reach*.95;
@@ -2276,11 +2281,16 @@ renderAll();
           }
         }else if(kind==='out'&&outCurve&&t<.62){
           ball.position.copy(outCurve.getPoint(t/.62));
+        }else if(kind==='hit'&&hitTrailCurve){
+          // フライ・ライナーは打球直後から連続した曲線で描き、フライはカメラに近づくほど大きく見せる。
+          ball.position.copy(hitTrailCurve.getPoint(t));
+          if(trajectory==='fly')ball.scale.setScalar(1+.65*t);
+        }else if(kind==='out'&&outCurve){
+          if(t<.86)ball.position.copy(outCurve.getPoint(Math.min(1,t/.86)));
+          else ball.position.copy(model.localToWorld(new THREE.Vector3(-.57,.82,.16)));
         }else if(t<.62){
           ball.position.lerpVectors(startBall,new THREE.Vector3(destination.x,1.05,destination.z),runEase);
           ball.position.y+=Math.sin(runT*Math.PI)*2.15;
-        }else if(kind==='hit'&&hitTrailCurve&&trajectory==='fly'){
-          ball.position.copy(hitTrailCurve.getPoint(t));
         }else if(kind==='hit'){
           // ライナーは低く速い軌道で野手の前を抜ける。
           const passT=Math.min(1,(t-.62)/.38),passEase=passT*passT*(3-2*passT);
@@ -2307,6 +2317,7 @@ renderAll();
         if(t<1)requestAnimationFrame(frame);
         else{
           model.position.copy(original);model.rotation.copy(originalRotation);
+          if(model.userData.runningLegs){model.userData.runningLegs.left.rotation.set(0,0,0);model.userData.runningLegs.right.rotation.set(0,0,0);}
           if(arms?.left&&leftHome)arms.left.rotation.copy(leftHome);
           if(arms?.right&&rightHome)arms.right.rotation.copy(rightHome);
           if(torso&&torsoHome)torso.rotation.copy(torsoHome);
