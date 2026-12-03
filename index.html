@@ -2108,6 +2108,7 @@ renderAll();
     fielderModels[1].push(createPlayerModel({name:'三塁手'},'', [-18,0,24],true,false));
     // 打者はホームベース横のバッターボックスに常時配置する。
     batterModel=createPlayerModel({name:'打者'},'', [2.25,0,34.2],true,false);
+    batterModel.userData.baseModelParts=batterModel.children.slice();
     setModelLabel(batterModel,'打者');
     batterModel.rotation.y=Math.PI;
     batterBat=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,1.65,8),material('#b98b4f'));
@@ -2139,6 +2140,21 @@ renderAll();
   };
   window.syncMatchScene=function(half,bases,batterId){
     if(!batterModel)return;
+    // 攻撃側の打者も、登録選手なら守備側と同じ2Dキャラクターを使う。
+    if(batterModel.userData.offenseSprite){
+      const oldSprite=batterModel.userData.offenseSprite;
+      batterModel.remove(oldSprite);
+      oldSprite.material?.map?.dispose();oldSprite.material?.dispose();
+      batterModel.userData.offenseSprite=null;
+    }
+    const batterPlayer=window.yosephGetPlayer?.(batterId);
+    const spriteFactories={higo:createHigoSprite,iwano:createIwanoSprite,ogata:createOgataSprite};
+    const spriteFactory=spriteFactories[batterId];
+    (batterModel.userData.baseModelParts||[]).forEach(part=>{part.visible=!spriteFactory;});
+    if(spriteFactory){
+      const sprite=spriteFactory(batterModel,half===1);
+      batterModel.userData.offenseSprite=sprite;
+    }
     const isLeftHanded=batterId==='yoshida';
     batterModel.userData.isLeftHanded=isLeftHanded;
     if(batterBat){batterBat.position.x=isLeftHanded?-.66:.66;batterBat.rotation.z=(isLeftHanded?-1:1)*Math.PI/2.7;batterModel.userData.batHome={x:batterBat.rotation.x,y:batterBat.rotation.y,z:batterBat.rotation.z};}
