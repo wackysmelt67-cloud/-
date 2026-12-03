@@ -946,10 +946,21 @@ renderAll();
   let stadiumMasterGain=null,stadiumAudioEnabled=true,stadiumAudioStarted=false,stadiumAudioSources=[],crowdCheerTimer=null;
   function startStadiumAudio(){
     if(!stadiumAudioEnabled)return;prepareHitAudio();const ctx=hitAudioContext;if(!ctx||stadiumAudioStarted)return;stadiumAudioStarted=true;
-    [110,164.81,220].forEach((freq,i)=>{const osc=ctx.createOscillator(),gain=ctx.createGain();osc.type='sine';osc.frequency.value=freq;gain.gain.value=[.035,.018,.012][i];osc.connect(gain);gain.connect(stadiumMasterGain);osc.start();stadiumAudioSources.push(osc);});
-    const buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.32;
-    const crowd=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),crowdGain=ctx.createGain();crowd.buffer=buffer;crowd.loop=true;filter.type='bandpass';filter.frequency.value=850;filter.Q.value=.55;crowdGain.gain.value=.10;crowd.connect(filter);filter.connect(crowdGain);crowdGain.connect(stadiumMasterGain);crowd.start();stadiumAudioSources.push(crowd);
-    crowdCheerTimer=setInterval(()=>{if(!stadiumAudioEnabled)return;const b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*2.2),ctx.sampleRate),d=b.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*(1-i/d.length);const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=b;f.type='bandpass';f.frequency.value=1450;f.Q.value=.7;const now=ctx.currentTime;g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.13,now+.28);g.gain.exponentialRampToValueAtTime(.0001,now+2.1);src.connect(f);f.connect(g);g.connect(stadiumMasterGain);src.start(now);src.stop(now+2.2);},12500);
+    // 球場の環境音は低音量の帯域制限ノイズにして、砂嵐のような高域ノイズを抑える。
+    const buffer=ctx.createBuffer(1,ctx.sampleRate*3,ctx.sampleRate),data=buffer.getChannelData(0);
+    for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*.12;
+    const crowd=ctx.createBufferSource(),filter=ctx.createBiquadFilter(),crowdGain=ctx.createGain();
+    crowd.buffer=buffer;crowd.loop=true;filter.type='lowpass';filter.frequency.value=620;filter.Q.value=.35;
+    crowdGain.gain.value=.022;crowd.connect(filter);filter.connect(crowdGain);crowdGain.connect(stadiumMasterGain);crowd.start();stadiumAudioSources.push(crowd);
+    crowdCheerTimer=setInterval(()=>{if(!stadiumAudioEnabled)return;
+      const b=ctx.createBuffer(1,Math.floor(ctx.sampleRate*1.8),ctx.sampleRate),d=b.getChannelData(0);
+      for(let i=0;i<d.length;i++)d[i]=(Math.random()*2-1)*.08;
+      const src=ctx.createBufferSource(),f=ctx.createBiquadFilter(),g=ctx.createGain();src.buffer=b;
+      f.type='bandpass';f.frequency.value=520;f.Q.value=.45;const now=ctx.currentTime;
+      g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(.025,now+.32);
+      g.gain.exponentialRampToValueAtTime(.0001,now+1.7);src.connect(f);f.connect(g);g.connect(stadiumMasterGain);
+      src.start(now);src.stop(now+1.8);
+    },16000);
   }
   function stopStadiumAudio(){if(crowdCheerTimer){clearInterval(crowdCheerTimer);crowdCheerTimer=null;}stadiumAudioSources.forEach(node=>{try{node.stop();node.disconnect();}catch(e){}});stadiumAudioSources=[];stadiumAudioStarted=false;}
   function setStadiumAudioEnabled(enabled){stadiumAudioEnabled=enabled;prepareHitAudio();if(stadiumMasterGain)stadiumMasterGain.gain.setTargetAtTime(enabled ? .72 : 0,hitAudioContext.currentTime,.06);const btn=byId('stadiumAudioToggle');if(btn)btn.textContent=enabled?'球場音声：ON':'球場音声：OFF';if(enabled)startStadiumAudio();else stopStadiumAudio();}
