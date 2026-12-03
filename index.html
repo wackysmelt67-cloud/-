@@ -1839,7 +1839,7 @@ renderAll();
       if(player){const model=createPlayerModel(player,index+1,playerPosition[pos],false,false);model.userData.fieldPosition=pos;fielderModels[0].push(model);if(pos==='P'){pitcherModel=model;pitcherModels[0]=model;}used.add(pos);}
     });
     Object.entries(playerPosition).forEach(([pos,coords])=>{
-      if(!used.has(pos)){const empty=createPlayerModel({name:'未配置'},' ',coords,false,true);fielderModels[0].push(empty);}
+      if(!used.has(pos)){const empty=createPlayerModel({name:'未配置'},' ',coords,false,true);empty.userData.fieldPosition=pos;fielderModels[0].push(empty);}
     });
     // CPU側も投手・内野・外野を配置し、攻守交代で表示を切り替える。
     const cpuPlayer=id=>window.yosephGetPlayer?.(id)||{name:'CPU選手'};
@@ -1851,7 +1851,7 @@ renderAll();
       if(pos==='P')pitcherModels[1]=model;
     });
     fielderModels[1].push(createPlayerModel({name:'捕手'},'', [0,0,42],true,false));
-    fielderModels[1].push(createPlayerModel({name:'一塁手'},'', [18,0,24],true,false));
+    const cpuFirst=createPlayerModel({name:'一塁手'},'', [18,0,24],true,false);cpuFirst.userData.fieldPosition='1B';fielderModels[1].push(cpuFirst);
     fielderModels[1].push(createPlayerModel({name:'三塁手'},'', [-18,0,24],true,false));
     // 打者はホームベース横のバッターボックスに常時配置する。
     batterModel=createPlayerModel({name:'打者'},'', [2.25,0,34.2],true,false);
@@ -2016,59 +2016,61 @@ renderAll();
     const fielders=fielderModels[defenseSide]||[];
     const shortstop=fielders.find(m=>m.userData.fieldPosition==='SS');
     const secondBaseman=fielders.find(m=>m.userData.fieldPosition==='2B');
-    if(!shortstop||!secondBaseman)return Promise.resolve();
-    const secondBase=new THREE.Vector3(0,0,12),firstBase=new THREE.Vector3(12,0,24);
+    const firstBaseman=fielders.find(m=>m.userData.fieldPosition==='1B');
+    if(!shortstop||!secondBaseman||!firstBaseman)return Promise.resolve();
     const ssHome=shortstop.position.clone(),ssRotation=shortstop.rotation.clone();
     const secondHome=secondBaseman.position.clone(),secondRotation=secondBaseman.rotation.clone();
-    const ssArms=shortstop.userData.fieldingArms,ssTorso=shortstop.userData.fieldingTorso;
-    const secondArms=secondBaseman.userData.fieldingArms,secondTorso=secondBaseman.userData.fieldingTorso;
-    const ssLeft=ssArms?.left.rotation.clone(),ssRight=ssArms?.right.rotation.clone(),ssBody=ssTorso?.rotation.clone();
-    const secondLeft=secondArms?.left.rotation.clone(),secondRight=secondArms?.right.rotation.clone(),secondBody=secondTorso?.rotation.clone();
+    const firstHome=firstBaseman.position.clone(),firstRotation=firstBaseman.rotation.clone();
+    const batterHome=batterModel?.position.clone(),batterRotation=batterModel?.rotation.clone();
+    const parts=[shortstop,secondBaseman,firstBaseman];
+    const saved=parts.map(m=>({arms:m.userData.fieldingArms,torso:m.userData.fieldingTorso,left:m.userData.fieldingArms?.left.rotation.clone(),right:m.userData.fieldingArms?.right.rotation.clone(),body:m.userData.fieldingTorso?.rotation.clone()}));
     const ballMat=new THREE.MeshStandardMaterial({color:0xfff4a8,emissive:0xff8a00,emissiveIntensity:1.1,roughness:.3});
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,18,14),ballMat);ball.castShadow=true;scene.add(ball);
-    const start=performance.now(),duration=2050;
-    const ease=t=>t*t*(3-2*t);
+    const start=performance.now(),duration=2750,ease=t=>t*t*(3-2*t);
+    const ssTarget=new THREE.Vector3(-1.1,0,12.5),secondTarget=new THREE.Vector3(0,0,12);
+    const firstTarget=new THREE.Vector3(12.7,0,24.5),batterTarget=new THREE.Vector3(12,0,24);
     window.setMatchCameraMode?.('defense',{direction:1,position:secondBaseman.position});
     return new Promise(resolve=>{
       function frame(now){
         const t=Math.min(1,(now-start)/duration);
-        // 遊撃手が二塁ベースへ入り、捕球姿勢を取る。
-        if(t<.28){
-          const q=ease(t/.28);
-          shortstop.position.lerpVectors(ssHome,new THREE.Vector3(-1.1,0,12.5),q);
-          shortstop.rotation.y=ssRotation.y+q*.45;
-          if(ssArms?.left)ssArms.left.rotation.z=(ssLeft?.z??-.22)-q*.9;
-          if(ssTorso)ssTorso.rotation.x=(ssBody?.x??0)+q*.18;
-          ball.position.set(-8+8*q,1.05,12.5);
-        // 遊撃手から二塁手へ送球、二塁手がベース上で捕球。
-        }else if(t<.57){
-          const q=(t-.28)/.29;
+        if(t<.22){
+          const q=ease(t/.22);
+          shortstop.position.lerpVectors(ssHome,ssTarget,q);shortstop.rotation.y=ssRotation.y+q*.45;
+          if(saved[0].arms?.left)saved[0].arms.left.rotation.z=(saved[0].left?.z??-.22)-q*.9;
+          ball.position.set(-8+6.9*q,1.05,12.5);
+        }else if(t<.43){
+          const q=(t-.22)/.21;
           ball.position.lerpVectors(new THREE.Vector3(-1.1,1.05,12.5),new THREE.Vector3(0,1.25,12),q);
-          ball.position.y+=Math.sin(q*Math.PI)*2.2;
-          secondBaseman.position.lerpVectors(secondHome,new THREE.Vector3(0,0,12),ease(q));
-          if(secondArms?.left)secondArms.left.rotation.z=(secondLeft?.z??-.22)-.8;
-          if(secondTorso)secondTorso.rotation.x=(secondBody?.x??0)+.14;
-        // 二塁手が一塁へ踏み替えて送球。
-        }else{
-          const q=(t-.57)/.43;
-          secondBaseman.position.lerpVectors(new THREE.Vector3(0,0,12),new THREE.Vector3(1.1,0,12.5),ease(q));
+          ball.position.y+=Math.sin(q*Math.PI)*2;
+          secondBaseman.position.lerpVectors(secondHome,secondTarget,ease(q));
+          if(saved[1].arms?.left)saved[1].arms.left.rotation.z=(saved[1].left?.z??-.22)-.8;
+        }else if(t<.65){
+          const q=(t-.43)/.22;
+          secondBaseman.position.lerpVectors(secondTarget,new THREE.Vector3(1.1,0,12.5),ease(q));
           secondBaseman.rotation.y=secondRotation.y+q*.55;
-          if(secondArms?.right)secondArms.right.rotation.z=(secondRight?.z??.22)+Math.sin(Math.min(1,q*2)*Math.PI)*.9;
-          if(secondTorso)secondTorso.rotation.x=(secondBody?.x??0)-.12;
-          ball.position.lerpVectors(new THREE.Vector3(0,1.25,12),new THREE.Vector3(12,1.2,24),ease(q));
-          ball.position.y+=Math.sin(q*Math.PI)*3.1;
+          if(saved[1].arms?.right)saved[1].arms.right.rotation.z=(saved[1].right?.z??.22)+Math.sin(q*Math.PI)*.9;
+          ball.position.lerpVectors(new THREE.Vector3(0,1.25,12),new THREE.Vector3(12.7,1.2,24.5),ease(q));
+          ball.position.y+=Math.sin(q*Math.PI)*2.8;
+        }else{
+          const q=(t-.65)/.35;
+          firstBaseman.position.lerpVectors(firstHome,firstTarget,ease(q));
+          firstBaseman.rotation.y=firstRotation.y-q*.35;
+          if(saved[2].arms?.left)saved[2].arms.left.rotation.z=(saved[2].left?.z??-.22)-Math.sin(Math.min(1,q*2)*Math.PI)*.95;
+          if(batterModel){
+            batterModel.visible=true;
+            batterModel.position.lerpVectors(batterHome||new THREE.Vector3(2.25,0,34.2),batterTarget,ease(q));
+            batterModel.rotation.y=(half===0?Math.PI:0)+Math.sin(q*Math.PI*8)*.1;
+          }
+          ball.position.lerpVectors(new THREE.Vector3(12.7,1.2,24.5),new THREE.Vector3(12.7,1.15,24.5),Math.min(1,q*1.5));
         }
         if(t<1)requestAnimationFrame(frame);
         else{
           scene.remove(ball);ball.geometry.dispose();ballMat.dispose();
           shortstop.position.copy(ssHome);shortstop.rotation.copy(ssRotation);
           secondBaseman.position.copy(secondHome);secondBaseman.rotation.copy(secondRotation);
-          if(ssArms?.left)ssArms.left.rotation.copy(ssLeft);
-          if(ssArms?.right)ssArms.right.rotation.copy(ssRight);
-          if(ssTorso)ssTorso.rotation.copy(ssBody);
-          if(secondArms?.left)secondArms.left.rotation.copy(secondLeft);
-          if(secondArms?.right)secondArms.right.rotation.copy(secondRight);
-          if(secondTorso)secondTorso.rotation.copy(secondBody);
+          firstBaseman.position.copy(firstHome);firstBaseman.rotation.copy(firstRotation);
+          parts.forEach((m,i)=>{const v=saved[i];if(v.arms?.left&&v.left)v.arms.left.rotation.copy(v.left);if(v.arms?.right&&v.right)v.arms.right.rotation.copy(v.right);if(v.torso&&v.body)v.torso.rotation.copy(v.body);});
+          if(batterModel&&batterHome){batterModel.position.copy(batterHome);batterModel.rotation.copy(batterRotation);}
           window.setMatchCameraMode?.('pitch');resolve();
         }
       }
