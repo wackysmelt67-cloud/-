@@ -1720,7 +1720,7 @@ renderAll();
     group.scale.setScalar(empty?.86:1.25);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
-    if(!cpu)setModelLabel(group,empty?'未配置':`${slotNumber}番 ${player.name}`);
+    if(!empty)setModelLabel(group,slotNumber?`${slotNumber}番 ${player.name}`:player.name);
     return group;
   }
 
@@ -1931,13 +1931,19 @@ renderAll();
     const destination=new THREE.Vector3(...targetPoint);
     const isHomeRun=kind==='hit'&&bases===4;
     const isGroundBall=kind==='grounder'||trajectory==='grounder';
-    let homerSpotlight=null,homerLight=null;
+    let homerSpotlight=null,homerLight=null,homerSpotlightShown=false;
     if(isHomeRun){
       const comic=document.getElementById('homerunComic');if(comic){comic.classList.remove('show');void comic.offsetWidth;comic.classList.add('show');setTimeout(()=>comic.classList.remove('show'),2450);}
-      const standZ=destination.z-24;
-      homerSpotlight=new THREE.Mesh(new THREE.CylinderGeometry(.7,7.2,38,18,1,true),new THREE.MeshBasicMaterial({color:0xffe17b,transparent:true,opacity:.25,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));homerSpotlight.position.set(destination.x,19,standZ);homerSpotlight.renderOrder=90;scene.add(homerSpotlight);
-      homerLight=new THREE.PointLight(0xffd86b,5,58,2);homerLight.position.set(destination.x,25,standZ);scene.add(homerLight);
     }
+    const showHomerLandingLight=()=>{
+      if(!isHomeRun||homerSpotlightShown)return;
+      homerSpotlightShown=true;
+      // 光は予測位置ではなく、アニメーション上でボールが実際に着地した座標に出す。
+      const landing=ball.position.clone();landing.y=0;
+      homerSpotlight=new THREE.Mesh(new THREE.CylinderGeometry(.65,6.5,30,20,1,true),new THREE.MeshBasicMaterial({color:0xffe17b,transparent:true,opacity:.32,side:THREE.DoubleSide,depthWrite:false,blending:THREE.AdditiveBlending}));
+      homerSpotlight.position.set(landing.x,15,landing.z);homerSpotlight.renderOrder=90;scene.add(homerSpotlight);
+      homerLight=new THREE.PointLight(0xffd86b,6,46,2);homerLight.position.set(landing.x,21,landing.z);scene.add(homerLight);
+    };
     const primary=fielders.map(model=>({model,distance:model.position.distanceTo(destination)}))
       .filter(entry=>entry.model.visible).sort((a,b)=>a.distance-b.distance)[0];
     if(!primary){if(homerSpotlight){scene.remove(homerSpotlight);homerSpotlight.geometry.dispose();homerSpotlight.material.dispose();}if(homerLight)scene.remove(homerLight);return Promise.resolve();}
@@ -1991,8 +1997,9 @@ renderAll();
         if(arms?.right)arms.right.rotation.z=(rightHome?.z??.22)+reach*.45;
         if(t>.58&&torso)torso.rotation.x=(torsoHome?.x??0)+reach*.16;
         if(isHomeRun){
-          // ホームランは打球判定と一致させ、フェンスを越えてスタンド奥へ飛ぶ高い放物線で描く。
+          // ホームランは高い放物線で飛ばし、着地点に到達した瞬間にその座標を照らす。
           ball.position.copy(hitTrailCurve.getPoint(t));
+          if(t>=.985)showHomerLandingLight();
         }else if(isGroundBall){
           // ゴロ：アウトなら捕球して一塁送球、安打なら捕り損ねて低く抜ける。
           const groundStart=new THREE.Vector3(0,.32,36),groundEnd=destinationGround.clone();groundEnd.y=.24;
@@ -2054,7 +2061,12 @@ renderAll();
           if(torso&&torsoHome)torso.rotation.copy(torsoHome);
           scene.remove(ball);ball.geometry.dispose();ballMat.dispose();
           if(sweatMark){model.remove(sweatMark);sweatMark.material?.map?.dispose();sweatMark.material?.dispose();}
-          if(homerSpotlight){scene.remove(homerSpotlight);homerSpotlight.geometry.dispose();homerSpotlight.material.dispose();}if(homerLight)scene.remove(homerLight);
+          if(homerSpotlight||homerLight){
+            setTimeout(()=>{
+              if(homerSpotlight){scene.remove(homerSpotlight);homerSpotlight.geometry.dispose();homerSpotlight.material.dispose();}
+              if(homerLight)scene.remove(homerLight);
+            },1900);
+          }
           window.setMatchCameraMode?.('pitch');
           resolve(model.userData.nameTagText||'守備選手');
         }
