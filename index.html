@@ -2015,21 +2015,18 @@ renderAll();
     const ballMat=new THREE.MeshStandardMaterial({color:0xfff4a8,emissive:0xff8a00,emissiveIntensity:1.05,roughness:.3});
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.34,18,14),ballMat);
     ball.castShadow=true;scene.add(ball);
-    const second=new THREE.Vector3(0,1.15,24),first=new THREE.Vector3(12,1.15,24);
-    const start=performance.now(),duration=1120;
+    const pickup=new THREE.Vector3(-8,1.15,12),second=new THREE.Vector3(0,1.15,24),first=new THREE.Vector3(12,1.15,24);
+    const start=performance.now(),duration=1320;
     window.setMatchCameraMode?.('defense',{direction:1,position:second});
     return new Promise(resolve=>{
       function frame(now){
         const t=Math.min(1,(now-start)/duration);
         const phase=t<.48?t/.48:(t-.48)/.52;
-        const from=t<.48?second:first.clone().set(12,1.15,24);
-        const to=t<.48?first: new THREE.Vector3(12,1.15,24);
         if(t<.48){
-          ball.position.lerpVectors(second,new THREE.Vector3(0,1.15,24),phase);
-          ball.position.x+=Math.sin(phase*Math.PI)*5.8;
+          ball.position.lerpVectors(pickup,second,phase);
           ball.position.y+=Math.sin(phase*Math.PI)*2.2;
         }else{
-          ball.position.lerpVectors(new THREE.Vector3(0,1.15,24),first,phase);
+          ball.position.lerpVectors(second,first,phase);
           ball.position.y+=Math.sin(phase*Math.PI)*2.8;
         }
         if(t<1)requestAnimationFrame(frame);
