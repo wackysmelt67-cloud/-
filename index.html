@@ -1862,7 +1862,8 @@ renderAll();
     path(()=>{c.moveTo(140,151);c.quadraticCurveTo(155,58,256,60);c.quadraticCurveTo(355,58,372,151);c.lineTo(140,151);},cpu?'#172d55':'#f7f8fb');
     path(()=>{c.moveTo(137,145);c.quadraticCurveTo(256,177,379,145);c.quadraticCurveTo(330,187,170,177);},trim);
     c.fillStyle=trim;c.fillRect(247,77,18,28);
-    c.font='bold 78px Arial';c.textAlign='center';c.textBaseline='middle';c.lineWidth=9;c.strokeStyle=cpu?'#f7f8fb':'#183765';c.strokeText('4',256,455);c.fillStyle=cpu?'#f7f8fb':'#183765';c.fillText('4',256,455);
+    // 背番号4は中央の縦線に見えないよう、小さくして胸の右側へ配置。
+    c.font='bold 48px Arial';c.textAlign='center';c.textBaseline='middle';c.lineWidth=6;c.strokeStyle=cpu?'#f7f8fb':'#183765';c.strokeText('4',318,465);c.fillStyle=cpu?'#f7f8fb':'#183765';c.fillText('4',318,465);
     c.globalAlpha=.16;c.fillStyle='#ffffff';c.beginPath();c.ellipse(215,230,18,65,-.2,0,Math.PI*2);c.fill();c.globalAlpha=1;
     const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
     const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
