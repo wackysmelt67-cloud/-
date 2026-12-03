@@ -1009,18 +1009,73 @@ renderAll();
     return false;
   }
   function advanceHit(bases,side,batterIdx){
+    // 走者を三塁側から順に処理し、走力に応じて追加進塁を判定する。
     let runs=0;const next=[null,null,null];
-    for(let i=2;i>=0;i--){
-      const runner=mg.bases[i];
-      if(runner===null||runner===undefined)continue;
-      const dest=i+bases;
-      if(dest>=3)runs++;else next[dest]=runner;
+    const speedOf=index=>stat(player(mg.teams[side][index]?.playerId),'speed');
+    const chance=(base,speed)=>clamp(base+(speed-50)*.004,.03,.92);
+    const send=(runnerIndex,fromBase,toBase)=>{
+      if(runnerIndex===null||runnerIndex===undefined)return;
+      let dest=toBase;
+      const speed=speedOf(runnerIndex);
+      if(bases===4||dest>=4){runs++;return;}
+      // 余分な塁を狙うかは走力と打球の長さで判定。
+      if(bases===1&&fromBase===1&&dest===2&&Math.random()<chance(.12,speed))dest=3;
+      else if(bases===1&&fromBase===2&&dest===3&&Math.random()<chance(.48,speed))dest=4;
+      else if(bases===2&&fromBase===1&&dest===3&&Math.random()<chance(.22,speed))dest=4;
+      else if(bases===2&&fromBase===2&&dest===4&&Math.random()<chance(.08,speed))dest=4;
+      if(dest>=4){runs++;return;}
+      next[dest-1]=runnerIndex;
+    };
+    if(bases===4){
+      for(const runner of mg.bases)if(runner!==null&&runner!==undefined)runs++;
+      runs++; // 打者走者も生還
+    }else{
+      // 先行走者から順に進塁先を確保する。
+      for(let i=2;i>=0;i--){
+        const runner=mg.bases[i];if(runner===null||runner===undefined)continue;
+        let dest;
+        if(bases>=3)dest=4;
+        else if(bases===2){
+          if(i===2)dest=4;
+          else if(i===1)dest=4;
+          else dest=3;
+        }else{
+          if(i===2)dest=4;
+          else if(i===1)dest=(Math.random()<chance(.52,speedOf(runner))?4:3);
+          else dest=2;
+        }
+        send(runner,i+1,dest);
+      }
+      let batterDest=bases;
+      const batterSpeed=speedOf(batterIdx);
+      if(bases===1&&Math.random()<chance(.035,batterSpeed))batterDest=2;
+      else if(bases===2&&Math.random()<chance(.16,batterSpeed))batterDest=3;
+      if(batterDest<4)next[batterDest-1]=batterIdx;
+      else runs++;
     }
-    if(bases===4)runs++;
-    else next[bases-1]=batterIdx;
     mg.bases=next;
     for(let i=0;i<runs;i++)scoreRun(side,batterIdx);
     checkWalkOff();
+    return runs;
+  }
+  function advanceOnFlyOut(side){
+    if(mg.outs>=2)return 0;
+    let runs=0;const notes=[];
+    // 三塁走者は捕球後にタッチアップして本塁を狙う。
+    const third=mg.bases[2];
+    if(third!==null&&third!==undefined){
+      const speed=stat(player(mg.teams[side][third]?.playerId),'speed');
+      if(Math.random()<clamp(.68+(speed-50)*.003,.48,.88)){
+        mg.bases[2]=null;runs++;notes.push('三塁走者がタッチアップで生還');
+      }
+    }
+    const second=mg.bases[1];
+    if(second!==null&&second!==undefined&&Math.random()<clamp(.28+(stat(player(mg.teams[side][second]?.playerId),'speed')-50)*.003,.12,.48)){
+      mg.bases[1]=null;mg.bases[2]=second;notes.push('二塁走者が三塁へタッチアップ');
+    }
+    for(let i=0;i<runs;i++)scoreRun(side,null);
+    if(notes.length)addLog(notes.join('。')+'。');
+    if(runs)checkWalkOff();
     return runs;
   }
   function walkBatter(side,batterIdx){
@@ -1071,6 +1126,23 @@ renderAll();
     }
   }
   function makeOut(side,batterIdx,reason){mg.outs++;mg.stats[side][batterIdx].outs++;addLog(reason);nextBatter(side);finishAtBat();if(mg.outs>=3)endHalf();}
+  function makeGroundOut(side,batterIdx,batterName,fielderName){
+    const first=mg.bases[0],speed=stat(currentBatter(side).p,'speed');
+    let doublePlay=false;
+    if(first!==null&&first!==undefined&&mg.outs<2){
+      // 一塁走者ありのゴロは、打者の足が速いほど併殺を回避しやすい。
+      doublePlay=Math.random()<clamp(.43-(speed-50)*.004,.18,.62);
+    }
+    mg.outs++;mg.stats[side][batterIdx].outs++;
+    if(doublePlay){
+      mg.bases[0]=null;
+      addLog(batterName+'：ゴロ。'+(fielderName||'内野手')+'が二塁へ送球、さらに一塁で併殺！');
+      mg.outs++;
+    }else{
+      addLog(batterName+'：ゴロ、一塁送球でアウト。');
+    }
+    nextBatter(side);finishAtBat();if(mg.outs>=3)endHalf();
+  }
   function hasScoringThreat(){return !!(mg&&(mg.bases[1]!==null&&mg.bases[1]!==undefined||mg.bases[2]!==null&&mg.bases[2]!==undefined));}
   function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;}}
   function pauseForDecision(){
@@ -1220,8 +1292,8 @@ renderAll();
         mg.stats[side][batterIdx].ab++;
         if(grounder){
           if(grounderOut){
-            showPlayCall('ゴロ！一塁送球、アウト！');
-            makeOut(side,batterIdx,batter.name+'：ゴロ、一塁送球でアウト。');
+            showPlayCall(mg.bases[0]!==null&&mg.bases[0]!==undefined&&mg.outs<2?'ゴロ！併殺のチャンス！':'ゴロ！一塁送球、アウト！');
+            makeGroundOut(side,batterIdx,batter.name,fielderName);
           }else{
             const oldBases=mg.bases.slice(),runs=advanceHit(1,side,batterIdx);
             mg.stats[side][batterIdx].h++;
@@ -1239,6 +1311,7 @@ renderAll();
           addLog((fielderName||'守備選手')+'が打球を落球してエラー！ '+batter.name+'が出塁'+(runs?'（'+runs+'点）':'')+'。');
           nextBatter(side);finishAtBat();
         }else{
+          if(trajectory==='fly')advanceOnFlyOut(side);
           showPlayCall(fine?'ファインプレー！ '+(fielderName||'守備選手'):'アウト！',fine?'fine-play':'');
           makeOut(side,batterIdx,batter.name+'：打ち取られた！'+(fine?'（'+(fielderName||'守備選手')+'のファインプレー）':''));
         }
