@@ -435,7 +435,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <div id="onlineRoomStatus" class="online-room-status">オンライン対戦を始めるには、ルームを作成するか友達のコードで参加してください。</div>
       </div>
       <div id="matchStatus" class="match-status">チーム編成を6人そろえて「試合開始」を押してください。</div>
-      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchScoreboard" class="match-scoreboard">0－0　1回表</div><button id="matchLineupsToggle" class="match-lineups-toggle" type="button" onclick="document.getElementById('matchLineups').classList.toggle('lineups-open')">打順を見る</button><div id="matchLineups" class="match-lineups"></div><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls" class="match-overlay-controls"></div><div id="homerunComic" aria-live="polite">カッキーン!!</div></div>
+      <div id="matchStadiumHost" class="match-stadium-host"><div id="matchScoreboard" class="match-scoreboard">0－0　1回表</div><button id="matchLineupsToggle" class="match-lineups-toggle" type="button" onclick="document.getElementById('matchLineups').classList.toggle('lineups-open')">打順を見る</button><div id="matchLineups" class="match-lineups"></div><div id="matchDuelBar" class="match-duel-bar"><span>投手：<b id="matchPitcherName">---</b></span><span>打者：<b id="matchBatterName">---</b>　パワー：<b id="matchBatterPower">---</b></span><small id="matchDuelSide">試合開始前</small></div><div id="matchPitchHud" class="match-pitch-hud">投手情報を表示します</div><div id="matchLiveHud" class="match-live-hud" aria-live="polite">B 0　S 0　O 0<br>走者：なし</div><div id="matchOverlayControls" class="match-overlay-controls"></div><div id="homerunComic" aria-live="polite">カッキーン!!</div></div>
       <span id="matchAutoControlsHome"></span><div id="matchAutoControls" class="auto-match-controls"><button id="matchPause" class="btn btn-ghost" disabled>試合を一時停止</button><button id="matchResume" class="btn btn-primary" disabled>指示を決定して再開</button></div>
       <div id="matchDecisionPanelHome"></div>
       <div id="matchDecisionPanel" class="decision-panel hidden" role="status"><h3 id="matchDecisionTitle">重要場面：監督の指示</h3><p id="matchDecisionText">状況を確認して指示を選んでください。</p><div id="onlineDecisionControls" class="online-decision-controls"></div><button id="matchDecisionResume">指示を決定して試合再開</button></div>
@@ -984,6 +984,7 @@ renderAll();
     const batter=currentBatter(),pitcher=currentPitcher();
     byId('matchPitcherName').textContent=pitcher?.name||'---';
     byId('matchBatterName').textContent=batter?.p?.name||'---';
+    byId('matchBatterPower').textContent=String(stat(batter?.p,'power'));
     const runnerNames=mg.bases.map(r=>r===null||r===undefined?'':(player(mg.teams[mg.half][r]?.playerId)?.name||'走者'));
     window.updateMatchSceneNames?.({batter:batter?.p?.name||'打者',pitcher:pitcher?.name||'投手',runners:runnerNames});
     byId('matchDuelSide').textContent=mg.half===0?escapeHtml(namesForMatch[0])+'攻撃・'+escapeHtml(namesForMatch[1])+'投手':escapeHtml(namesForMatch[1])+'攻撃・'+escapeHtml(namesForMatch[0])+'投手';
@@ -1232,10 +1233,10 @@ renderAll();
           }
         }else if(catchFailed){
           const oldBases=mg.bases.slice(),runs=advanceHit(1,side,batterIdx);
-          showPlayCall('落球！エラーで出塁','fine-play');
+          showPlayCall((fielderName||'守備選手')+'のエラー！出塁','fine-play');
           publishOnlineAnimation('running',{half:side,bases:1,oldBases});
           await (window.playRunningAnimation?.({half:side,bases:1,oldBases})||Promise.resolve());
-          addLog(batter.name+'：打球を落球、エラーで出塁'+(runs?'（'+runs+'点）':'')+'。');
+          addLog((fielderName||'守備選手')+'が打球を落球してエラー！ '+batter.name+'が出塁'+(runs?'（'+runs+'点）':'')+'。');
           nextBatter(side);finishAtBat();
         }else{
           showPlayCall(fine?'ファインプレー！ '+(fielderName||'守備選手'):'アウト！',fine?'fine-play':'');
