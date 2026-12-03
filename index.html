@@ -1915,10 +1915,57 @@ renderAll();
     group.add(sprite);group.userData.spriteCharacter=sprite;group.userData.spriteTexture=texture;
     return sprite;
   }
+  function createOgataSprite(group,cpu=false){
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=768;
+    const c=canvas.getContext('2d');
+    const outline='#302522',skin='#f0b58d',jersey=cpu?'#172d55':'#f7f8fb',trim=cpu?'#f5f6fa':'#183765',pants=cpu?'#f1f2f3':'#f7f8fb';
+    const path=(fn,fill,stroke=outline,lw=12)=>{c.beginPath();fn();if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.lineWidth=lw;c.lineJoin='round';c.lineCap='round';c.strokeStyle=stroke;c.stroke();}};
+    const round=(x,y,w,h,r,fill,stroke=outline,lw=12)=>{c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();if(stroke){c.lineWidth=lw;c.strokeStyle=stroke;c.stroke();}};
+    // 脚とスパイク
+    path(()=>{c.moveTo(155,605);c.lineTo(245,605);c.lineTo(238,688);c.lineTo(145,688);c.closePath();},pants);
+    path(()=>{c.moveTo(270,605);c.lineTo(355,605);c.lineTo(367,688);c.lineTo(276,688);c.closePath();},pants);
+    round(112,675,145,58,18,'#172d49');round(268,675,145,58,18,'#172d49');
+    c.strokeStyle='#d8e0e8';c.lineWidth=8;c.beginPath();c.moveTo(140,704);c.lineTo(230,704);c.moveTo(295,704);c.lineTo(385,704);c.stroke();
+    // ユニフォーム・腕
+    path(()=>{c.moveTo(155,355);c.lineTo(92,410);c.lineTo(110,535);c.lineTo(168,525);c.lineTo(180,430);},jersey);
+    path(()=>{c.moveTo(357,355);c.lineTo(420,410);c.lineTo(402,535);c.lineTo(344,525);c.lineTo(332,430);},jersey);
+    path(()=>{c.moveTo(164,345);c.quadraticCurveTo(256,310,348,345);c.lineTo(372,575);c.quadraticCurveTo(256,608,140,575);c.closePath();},jersey);
+    path(()=>{c.ellipse(112,566,35,42,-.12,0,Math.PI*2);},skin);
+    path(()=>{c.ellipse(400,566,35,42,.12,0,Math.PI*2);},skin);
+    c.fillStyle=trim;c.fillRect(145,515,24,15);c.fillRect(344,515,24,15);
+    path(()=>{c.moveTo(214,337);c.lineTo(256,375);c.lineTo(298,337);},null,trim,18);
+    c.fillStyle=trim;c.fillRect(148,570,216,22);round(239,568,34,28,4,'#c5a65a',outline,6);
+    // 丸みのある顔と耳
+    path(()=>{c.ellipse(256,224,132,145,0,0,Math.PI*2);},skin);
+    path(()=>{c.ellipse(122,247,27,42,0,0,Math.PI*2);},skin);
+    path(()=>{c.ellipse(390,247,27,42,0,0,Math.PI*2);},skin);
+    // 黒髪の丸いマッシュヘア。前髪は複数の束で自然に下ろす。
+    path(()=>{c.moveTo(122,245);c.quadraticCurveTo(90,176,124,112);c.quadraticCurveTo(166,42,256,48);c.quadraticCurveTo(354,42,389,116);c.quadraticCurveTo(422,177,390,250);c.lineTo(369,209);c.lineTo(344,255);c.lineTo(322,194);c.lineTo(287,250);c.lineTo(258,190);c.lineTo(225,251);c.lineTo(195,194);c.lineTo(166,250);c.lineTo(145,207);c.closePath();},'#242326');
+    path(()=>{c.moveTo(145,116);c.quadraticCurveTo(190,65,256,68);c.quadraticCurveTo(331,64,371,121);},null,'#4a494e',10);
+    path(()=>{c.moveTo(174,112);c.lineTo(159,174);c.moveTo(220,83);c.lineTo(208,170);c.moveTo(270,76);c.lineTo(278,167);c.moveTo(324,88);c.lineTo(341,171);},null,'#55545a',8);
+    // 落ち着いた目元と細い眉
+    path(()=>{c.moveTo(151,190);c.quadraticCurveTo(188,173,226,190);},null,'#302522',12);
+    path(()=>{c.moveTo(286,190);c.quadraticCurveTo(324,173,361,190);},null,'#302522',12);
+    path(()=>{c.ellipse(194,230,37,25,0,0,Math.PI*2);},'#fffdf8',outline,7);
+    path(()=>{c.ellipse(318,230,37,25,0,0,Math.PI*2);},'#fffdf8',outline,7);
+    path(()=>{c.ellipse(199,231,17,21,0,0,Math.PI*2);},'#51413b',null);
+    path(()=>{c.ellipse(313,231,17,21,0,0,Math.PI*2);},'#51413b',null);
+    path(()=>{c.ellipse(204,224,6,7,0,0,Math.PI*2);},'#ffffff',null);
+    path(()=>{c.ellipse(318,224,6,7,0,0,Math.PI*2);},'#ffffff',null);
+    // 小さな鼻と控えめな微笑み
+    path(()=>{c.moveTo(248,266);c.quadraticCurveTo(256,272,265,266);},null,'#b77762',5);
+    path(()=>{c.moveTo(224,304);c.quadraticCurveTo(256,314,288,304);},null,'#8f5549',7);
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+    sprite.position.set(0,1.24,.05);sprite.scale.set(2.05,3.08,1);sprite.renderOrder=20;
+    group.add(sprite);group.userData.spriteCharacter=sprite;group.userData.spriteTexture=texture;
+    return sprite;
+  }
   function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
     const group=new THREE.Group();
     const isHigo=player?.id==='higo';
     const isIwano=player?.id==='iwano';
+    const isOgata=player?.id==='ogata';
     // 2.5D：トゥーン調の陰影で、立体形状にイラストらしいまとまりを加える。
     const toon=(color,roughness=.9)=>new THREE.MeshToonMaterial({color,roughness});
     // チームカラー：自チームは白、CPUは紺。選手の顔まわりは個別に作り込む。
@@ -2005,9 +2052,12 @@ renderAll();
     }else if(isIwano){
       group.children.forEach(child=>{child.visible=false;});
       createIwanoSprite(group,cpu);
+    }else if(isOgata){
+      group.children.forEach(child=>{child.visible=false;});
+      createOgataSprite(group,cpu);
     }
     group.position.set(position[0],position[1],position[2]);
-    group.scale.setScalar(empty?.86:(isHigo||isIwano)?1.32:1.25);
+    group.scale.setScalar(empty?.86:(isHigo||isIwano||isOgata)?1.32:1.25);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
     if(!empty)setModelLabel(group,slotNumber?(slotNumber+'番 '+player.name):player.name);
