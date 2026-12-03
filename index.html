@@ -1126,17 +1126,26 @@ renderAll();
   }
   function makeOut(side,batterIdx,reason){mg.outs++;mg.stats[side][batterIdx].outs++;addLog(reason);nextBatter(side);finishAtBat();if(mg.outs>=3)endHalf();}
   function makeGroundOut(side,batterIdx,batterName,fielderName){
-    const first=mg.bases[0],speed=stat(currentBatter(side).p,'speed');
+    const first=mg.bases[0],batterSpeed=stat(currentBatter(side).p,'speed');
     let doublePlay=false;
     if(first!==null&&first!==undefined&&mg.outs<2){
-      // 一塁走者ありのゴロは、打者の足が速いほど併殺を回避しやすい。
-      doublePlay=Math.random()<clamp(.43-(speed-50)*.004,.18,.62);
+      const defenseSide=1-side,fielders=mg.teams[defenseSide]||[];
+      const middle=fielders.filter(slot=>['2B','SS'].includes(String(slot.position||'').toUpperCase()));
+      const middlePlayers=middle.map(slot=>player(slot.playerId));
+      const middleDefense=middlePlayers.length?middlePlayers.reduce((n,p)=>n+stat(p,'defense'),0)/middlePlayers.length:50;
+      const middleArm=middlePlayers.length?middlePlayers.reduce((n,p)=>n+stat(p,'arm'),0)/middlePlayers.length:50;
+      const runnerSpeed=stat(player(mg.teams[side][first]?.playerId),'speed');
+      const dpChance=clamp(.43+(middleDefense-50)*.003+(middleArm-50)*.002-(batterSpeed-50)*.003-(runnerSpeed-50)*.0015,.12,.72);
+      doublePlay=Math.random()<dpChance;
     }
     mg.outs++;mg.stats[side][batterIdx].outs++;
     if(doublePlay){
       mg.bases[0]=null;
-      addLog(batterName+'：ゴロ。'+(fielderName||'内野手')+'が二塁へ送球、さらに一塁で併殺！');
+      addLog(batterName+'：ゴロ。'+(fielderName||'内野手')+'が二塁へ送球、二塁手・遊撃手から一塁へ転送！併殺成立、ダブルプレー！');
       mg.outs++;
+    }else if(first!==null&&first!==undefined){
+      mg.bases[0]=null;
+      addLog(batterName+'：ゴロ。二塁でフォースアウト、打者走者は一塁へ！');
     }else{
       addLog(batterName+'：ゴロ、一塁送球でアウト。');
     }
