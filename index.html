@@ -1020,7 +1020,6 @@ renderAll();
       if(bases===4||dest>=4){runs++;return;}
       // 余分な塁を狙うかは走力と打球の長さで判定。
       if(bases===1&&fromBase===1&&dest===2&&Math.random()<chance(.12,speed))dest=3;
-      else if(bases===1&&fromBase===2&&dest===3&&Math.random()<chance(.48,speed))dest=4;
       else if(bases===2&&fromBase===1&&dest===3&&Math.random()<chance(.22,speed))dest=4;
       else if(bases===2&&fromBase===2&&dest===4&&Math.random()<chance(.08,speed))dest=4;
       if(dest>=4){runs++;return;}
