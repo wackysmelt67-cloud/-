@@ -461,7 +461,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <div class="online-lobby">
         <strong>オンライン対戦（友達と対戦）</strong>
         <div class="online-lobby-row">
-          <button id="onlineCreateRoom" class="btn btn-primary" type="button">ルームを作成</button>
+          <button id="onlineCreateRoom" class="btn btn-primary" type="button">通常ルーム作成</button><button id="onlineCreateTournament" class="btn btn-primary" type="button">4人大会ルーム作成</button>
           <input id="onlineRoomCode" maxlength="6" autocomplete="off" placeholder="6文字のルームコード" aria-label="ルームコード">
           <button id="onlineJoinRoom" class="btn btn-ghost" type="button">対戦に参加</button>
           <button id="onlineWatchRoom" class="btn btn-ghost" type="button">観戦する</button>
@@ -821,7 +821,7 @@ renderAll();
   const $match=byId;
   let mg=null;
   let autoTimer=null;
-  let online={mode:'offline',code:null,roomRef:null,roomData:null,hostName:'',guestName:'',uid:null,lastStateAt:0,lastAnimationSeq:0};
+  let online={mode:'offline',code:null,roomRef:null,roomData:null,hostName:'',guestName:'',uid:null,participantIndex:null,lastStateAt:0,lastAnimationSeq:0};
   let onlineListener=null;
   let onlineAnimationSeq=Date.now();
   let guestAnimationQueue=[];
@@ -958,12 +958,19 @@ renderAll();
     if(online.mode==='guest'||online.mode==='spectator'){byId('matchStatus').textContent=online.mode==='spectator'?'観戦者は試合を開始できません。':'ゲスト側はホストが試合を開始するまで待ってください。';return;}
     let opponent=cpuRoster(),namesForMatch=[localTeamName(),'CPUチーム'];
     if(tournamentState){opponent=cpuRoster();namesForMatch=[localTeamName(),tournamentState.currentOpponentName||'CPUチーム'];}
+    let firstTeam=team;
     if(online.mode==='host'){
-      if(!online.roomData?.guestTeam||!online.roomData?.guestUid){byId('matchStatus').textContent='友達がルームに参加するまで待ってください。';byId('matchStatus').className='match-status warn';return;}
-      opponent=online.roomData.guestTeam;
-      namesForMatch=[online.roomData.hostName||localTeamName(),online.roomData.guestName||'ゲストチーム'];
+      if(online.roomData?.tournamentRoom){
+        const pair=online.roomData.tournament?.pair,people=online.roomData.participants||{};
+        if(!pair||pair.length!==2||Object.keys(people).length!==4){byId('matchStatus').textContent='4人の参加と組み合わせを確認してください。';return;}
+        const a=people[String(pair[0])],b=people[String(pair[1])];if(!a?.team||!b?.team){byId('matchStatus').textContent='参加者のチーム情報が不足しています。';return;}
+        firstTeam=a.team;opponent=b.team;namesForMatch=[a.name,b.name];
+      }else{
+        if(!online.roomData?.guestTeam||!online.roomData?.guestUid){byId('matchStatus').textContent='友達がルームに参加するまで待ってください。';byId('matchStatus').className='match-status warn';return;}
+        opponent=online.roomData.guestTeam;namesForMatch=[online.roomData.hostName||localTeamName(),online.roomData.guestName||'ゲストチーム'];
+      }
     }
-    mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],inningStartBatIndex:[0,0],teams:[team,opponent],teamNames:namesForMatch,pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false,online:online.mode==='host',ogataAwakened:[false,false],ogataAwakeningTriedKey:null};
+    mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],inningStartBatIndex:[0,0],teams:[firstTeam,opponent],teamNames:namesForMatch,pitcherIndex:Math.max(0,firstTeam.findIndex(s=>s.position==='P')),finished:false,logs:[],stats:[{},{}],extra:false,online:online.mode==='host',ogataAwakened:[false,false],ogataAwakeningTriedKey:null};
     mg.teams.forEach((t,side)=>t.forEach((s,i)=>{mg.stats[side][i]={ab:0,h:0,hr:0,rbi:0,outs:0,pitches:0};}));
     prepareHitAudio();startStadiumAudio();
     enterMatchStageMode();
@@ -1542,7 +1549,9 @@ renderAll();
     byId('matchResultText').innerHTML=`<p><strong>${escapeHtml(winner)}の${winner==='引き分け'?'': '勝ち！'}</strong>　${mg.scores[0]} - ${mg.scores[1]}</p>${tournamentNote}<h3>ホストチーム打撃成績</h3><div class="match-table"><table><thead><tr><th>選手</th><th>打数</th><th>安打</th><th>本塁打</th><th>打点</th></tr></thead><tbody>${lines}</tbody></table></div><p class="note">オンライン対戦は試作版です。試合進行はホスト側で自動処理し、ゲスト側には試合経過を同期します。</p>`;
     byId('matchStatus').textContent='試合終了。結果を確認して、タップで戻ってください。';
     const cont=byId('matchResultContinue');
-    if(tournamentState){
+    const onlineTournament=online.roomData?.tournamentRoom?online.roomData.tournament:null;
+    if(onlineTournament){cont.textContent=online.mode==='host'?'次の試合へ':'ホストが次の試合を準備しています';cont.disabled=online.mode!=='host';}
+    else if(tournamentState){
       const userWon=mg.scores[0]>mg.scores[1];
       if(tournamentState.round==='semi'&&userWon){cont.textContent='決勝へ進む';tournamentState.pending='final';}
       else if(tournamentState.round==='final'&&userWon){cont.textContent='優勝！トーナメントを終了';tournamentState.pending='champion';}
@@ -1554,6 +1563,19 @@ renderAll();
   function continueFromResult(){
     if(!mg?.finished)return;
     byId('matchResult').classList.add('hidden');
+    if(online.mode==='host'&&online.roomData?.tournamentRoom&&online.roomData?.tournament?.stage!=='lobby'){
+      const t=online.roomData.tournament,people=online.roomData.participants||{},winner=mg.scores[0]>mg.scores[1]?t.pair[0]:t.pair[1];
+      if(mg.scores[0]===mg.scores[1]){byId('matchStatus').textContent='引き分けのため次の試合へ進めません。';return;}
+      const next={...t};
+      if(t.stage==='semi1'){next.winner1=winner;next.stage='semi2';next.pair=[2,3];}
+      else if(t.stage==='semi2'){next.winner2=winner;next.stage='final';next.pair=[t.winner1,winner];}
+      else{next.champion=winner;next.stage='finished';next.pair=null;}
+      online.roomRef.update({tournament:next,state:null,decision:null,status:next.stage==='finished'?'finished':'ready'}).then(()=>{
+        online.roomData={...online.roomData,tournament:next};tournamentState=next.stage==='finished'?null:{online:true};mg=null;
+        if(next.stage==='finished'){byId('matchStatus').textContent='優勝：'+(people[String(winner)]?.name||'優勝チーム');byId('matchResultText').innerHTML='<h2>優勝！ '+escapeHtml(people[String(winner)]?.name||'優勝チーム')+'</h2>';byId('matchResult').classList.remove('hidden');byId('matchShowResult').classList.add('hidden');}
+        else{byId('matchStatus').textContent=(next.stage==='semi2'?'準決勝 第2試合':'決勝')+'の準備ができました。「試合開始」を押してください。';switchView('matchView');initGame();}
+      }).catch(e=>onlineStatus('大会進行エラー：'+e.message,true));return;
+    }
     if(tournamentState){
       const pending=tournamentState.pending;
       if(pending==='final'){
@@ -1567,7 +1589,13 @@ renderAll();
     mg=null;switchView('teamView');
   }
   function startTournament(){
-    if(online.mode!=='offline'){byId('matchStatus').textContent='トーナメントはオフラインモードで利用できます。オンラインルームから退出して開始してください。';return;}
+    if(online.mode==='host'&&online.roomData?.tournamentRoom){
+      const people=online.roomData.participants||{};
+      if(Object.keys(people).length!==4){byId('matchStatus').textContent='大会開始には4人全員の参加が必要です。現在 '+Object.keys(people).length+'/4 人です。';return;}
+      const tournament={stage:'semi1',pair:[0,1],winner1:null,winner2:null,champion:null};
+      online.roomRef.update({tournament,status:'ready',state:null,decision:null}).then(()=>{online.roomData={...online.roomData,tournament};tournamentState={online:true};switchView('matchView');initGame();}).catch(e=>onlineStatus('大会開始エラー：'+e.message,true));return;
+    }
+    if(online.mode!=='offline'){byId('matchStatus').textContent='大会ルームは作成者が開始してください。';return;}
     if(roster().length!==6){byId('matchStatus').textContent='先にチーム編成を6人そろえてください。';return;}
     const cpuA='CPU A',cpuB='CPU B',cpuC='CPU C';
     const scoreA=1+Math.floor(Math.random()*8),scoreB=1+Math.floor(Math.random()*8);
@@ -1576,7 +1604,8 @@ renderAll();
     switchView('matchView');initGame();
   }
   function renderOnlineDecisionControls(){
-    const ownSide=online.mode==='host'?0:online.mode==='guest'?1:online.mode==='spectator'?-1:0;
+    const pair=online.roomData?.tournament?.pair;
+    const ownSide=online.roomData?.tournamentRoom?(pair&&pair.includes(online.participantIndex)?pair.indexOf(online.participantIndex):-1):(online.mode==='host'?0:online.mode==='guest'?1:online.mode==='spectator'?-1:0);
     const userIsBatting=mg&&mg.half===ownSide;
     const tactics=byId('matchTacticsControls');
     if(tactics){const fields=[...tactics.querySelectorAll('.field')];fields.forEach((field,index)=>field.dataset.roleHidden=String(mg?((index===0)!==userIsBatting):false));}
@@ -1588,7 +1617,7 @@ renderAll();
     if(online.mode==='offline'||!mg?.paused||!mg.importantPause){box.classList.remove('active');return;}
     box.classList.add('active');
     const decision=online.roomData?.decision;
-    const role=online.mode==='host'?'host':'guest';
+    const role=online.roomData?.tournamentRoom?'p'+online.participantIndex:(online.mode==='host'?'host':'guest');
     const myChoice=decision?.choices?.[role];
     if(box.dataset.decisionId!==String(decision?.id||mg.decisionId||'')){
       box.dataset.decisionId=String(decision?.id||mg.decisionId||'');
@@ -1596,7 +1625,8 @@ renderAll();
     }
     const decisionGrid=box.querySelector('.online-decision-grid');
     if(decisionGrid){const cells=[...decisionGrid.children];cells.forEach((cell,index)=>cell.dataset.roleHidden=String(mg?((index===0)!==userIsBatting):false));}
-    if(myChoice?.submitted){
+    if(ownSide<0){byId('onlineDecisionStatus').textContent='この試合は観戦です。';byId('onlineDecisionSubmit').disabled=true;}
+    else if(myChoice?.submitted){
       byId('onlineDecisionStatus').textContent='あなたの指示：送信済み。相手の指示を待っています。';
       byId('onlineDecisionSubmit').disabled=true;
       byId('onlineDecisionSubmit').textContent='送信済み';
@@ -1610,8 +1640,11 @@ renderAll();
     if(!online.roomRef||!mg?.paused||!mg.importantPause)return;
     const decision=online.roomData?.decision;
     if(!decision?.active)return;
-    const role=online.mode==='host'?'host':'guest';
-    const ownSide=online.mode==='host'?0:1,userIsBatting=mg.half===ownSide;
+    const pair=online.roomData?.tournament?.pair;
+    const ownSide=online.roomData?.tournamentRoom?(pair&&pair.includes(online.participantIndex)?pair.indexOf(online.participantIndex):-1):(online.mode==='host'?0:1);
+    if(ownSide<0){onlineStatus('この試合は観戦です。');return;}
+    const role=online.roomData?.tournamentRoom?'p'+online.participantIndex:(online.mode==='host'?'host':'guest');
+    const userIsBatting=mg.half===ownSide;
     const choice={decisionId:decision.id,batMode:userIsBatting?byId('onlineDecisionBat').value:'random',pitchType:userIsBatting?'random':byId('onlineDecisionPitch').value,course:userIsBatting?'random':byId('onlineDecisionCourse').value,submitted:true,updatedAt:Date.now()};
     try{
       await online.roomRef.child('decision/choices/'+role).set(choice);
@@ -1621,7 +1654,8 @@ renderAll();
   function maybeResolveOnlineDecision(data){
     const decision=data?.decision,choices=decision?.choices;
     if(online.mode!=='host'||!mg||!mg.paused||!decision?.active||decision.id!==mg.decisionId)return;
-    const host=choices?.host,guest=choices?.guest;
+    let host=choices?.host,guest=choices?.guest;
+    if(data.tournamentRoom){const pair=data.tournament?.pair||[];host=choices?.['p'+pair[0]];guest=choices?.['p'+pair[1]];}
     if(!host?.submitted||!guest?.submitted||host.decisionId!==decision.id||guest.decisionId!==decision.id)return;
     if(mg.activeDecisionId===decision.id)return;
     mg.activeDecisionCommands={host,guest};mg.activeDecisionId=decision.id;
@@ -1638,11 +1672,14 @@ renderAll();
   function updateOnlineControls(){
     const active=online.mode!=='offline';
     byId('onlineCreateRoom').disabled=active;
+    byId('onlineCreateTournament').disabled=active;
     byId('onlineJoinRoom').disabled=active;
     byId('onlineWatchRoom').disabled=active;
     byId('onlineCopyRoomCode').disabled=!online.code;
     byId('onlineLeaveRoom').disabled=!active;
-    byId('matchStart').disabled=['guest','spectator'].includes(online.mode)||(online.mode==='host'&&(!online.roomData?.guestTeam||(mg&&!mg.finished)));
+    const tournamentRoom=!!online.roomData?.tournamentRoom,tournamentReady=tournamentRoom&&Object.keys(online.roomData?.participants||{}).length===4;
+    byId('tournamentStart').disabled=online.mode==='offline'?false:!(online.mode==='host'&&tournamentReady&&online.roomData?.tournament?.stage==='lobby');
+    byId('matchStart').disabled=['guest','spectator'].includes(online.mode)||(online.mode==='host'&&(tournamentRoom?(!tournamentReady||(mg&&!mg.finished)):(!online.roomData?.guestTeam||(mg&&!mg.finished))));
     const guest=online.mode==='guest'||online.mode==='spectator';
     ['matchPause','matchResume','matchNextPitch','matchPitchType','matchPitchCourse','matchBatMode','matchPitcher','matchDecisionResume','matchReset'].forEach(id=>{const el=byId(id);if(el)el.disabled=guest;});
   }
@@ -1659,7 +1696,8 @@ renderAll();
       online.hostName=data.hostName||'ホストチーム';
       online.guestName=data.guestName||'ゲストチーム';
       if(online.mode==='host'){
-        if(data.guestTeam)onlineStatus('ルームコード：'+online.code+' ／ '+online.guestName+' が参加しました。試合開始を押してください。');
+        if(data.tournamentRoom)onlineStatus('大会ルーム '+online.code+' ／ 参加者 '+Object.keys(data.participants||{}).length+'/4。4人そろったら大会開始できます。');
+        else if(data.guestTeam)onlineStatus('ルームコード：'+online.code+' ／ '+online.guestName+' が参加しました。試合開始を押してください。');
         else onlineStatus('ルームコード：'+online.code+' ／ 友達の参加を待っています。コードを共有してください。');
       }else if(online.mode==='spectator'){
         onlineStatus(data.state?.mg?'ルームコード：'+online.code+' ／ '+online.hostName+' 対 '+online.guestName+' を観戦中です。':'ルームコード：'+online.code+' ／ '+online.hostName+' のルームで試合開始を待っています。');
@@ -1717,12 +1755,23 @@ renderAll();
       await presence.set({connected:true,updatedAt:Date.now()});
     }catch(e){onlineStatus('接続状態の設定に失敗しました：'+e.message,true);}
   }
-  function activateOnline(mode,code,ref,data,uid){
+  function activateOnline(mode,code,ref,data,uid,participantIndex=null){
     detachOnlineListener();
-    online={mode,code,roomRef:ref,roomData:data,hostName:data.hostName||'ホストチーム',guestName:data.guestName||'ゲストチーム',uid,lastStateAt:0,lastAnimationSeq:Number(data.animation?.seq)||0,lastPlayLog:null};
+    online={mode,code,roomRef:ref,roomData:data,hostName:data.hostName||'ホストチーム',guestName:data.guestName||'ゲストチーム',uid,participantIndex,lastStateAt:0,lastAnimationSeq:Number(data.animation?.seq)||0,lastPlayLog:null};
     byId('onlineRoomCode').value=code;
     connectOnlinePresence(ref,uid);
     attachOnlineRoom();
+  }
+  async function createOnlineTournamentRoom(){
+    try{
+      const uid=ensureOnlineAuth(),team=roster(),name=localTeamName();
+      let code=makeRoomCode(),ref=firebase.database().ref('yosephRooms/'+code),available=false;
+      for(let tries=0;tries<8;tries++){if(!(await ref.once('value')).exists()){available=true;break;}code=makeRoomCode();ref=firebase.database().ref('yosephRooms/'+code);}
+      if(!available)throw new Error('空いているルームコードを確保できませんでした。');
+      const data={code,tournamentRoom:true,hostUid:uid,hostName:name,participants:{0:{uid,name,team,joinedAt:Date.now()}},tournament:{stage:'lobby',pair:null,winner1:null,winner2:null,champion:null},status:'waiting',createdAt:Date.now()};
+      await ref.set(data);activateOnline('host',code,ref,data,uid,0);
+      onlineStatus('4人大会ルームを作成しました。コード '+code+' を残り3人に共有してください。');
+    }catch(e){onlineStatus('大会ルーム作成に失敗：'+e.message,true);}
   }
   async function createOnlineRoom(){
     try{
@@ -1748,6 +1797,20 @@ renderAll();
       if(code.length!==6)throw new Error('6文字のルームコードを入力してください。');
       const ref=firebase.database().ref('yosephRooms/'+code),snapshot=await ref.once('value'),data=snapshot.val();
       if(!data)throw new Error('そのルームコードは見つかりません。');
+      if(data.tournamentRoom){
+        if(data.hostUid===uid){activateOnline('host',code,ref,data,uid,0);onlineStatus('大会ホストとして再接続しました。');return;}
+        if(data.tournament?.stage!=='lobby')throw new Error('大会はすでに始まっています。');
+        const tx=await ref.child('participants').transaction(current=>{
+          const members=current||{},existing=Object.keys(members).find(k=>members[k]?.uid===uid);
+          if(existing!==undefined)return members;
+          const free=['1','2','3'].find(k=>!members[k]);if(!free)return;
+          members[free]={uid,name,team,joinedAt:Date.now()};return members;
+        });
+        if(!tx.committed)throw new Error('この大会ルームは満員です。');
+        const members=tx.snapshot.val()||{},index=Number(Object.keys(members).find(k=>members[k]?.uid===uid));
+        const updated=(await ref.once('value')).val();activateOnline('guest',code,ref,updated,uid,index);
+        onlineStatus('大会に参加しました。4人そろうまで待機してください。');return;
+      }
       if(data.hostUid===uid){
         activateOnline('host',code,ref,data,uid);onlineStatus('ホストとしてルームに再接続しました。');return;
       }
@@ -1802,6 +1865,7 @@ renderAll();
     updateOnlineControls();
   }
   byId('onlineCreateRoom').addEventListener('click',createOnlineRoom);
+  byId('onlineCreateTournament').addEventListener('click',createOnlineTournamentRoom);
   byId('onlineJoinRoom').addEventListener('click',joinOnlineRoom);
   byId('onlineWatchRoom').addEventListener('click',watchOnlineRoom);
   byId('onlineCopyRoomCode').addEventListener('click',copyOnlineRoomCode);
