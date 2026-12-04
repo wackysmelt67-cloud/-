@@ -463,7 +463,9 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
         <div class="online-lobby-row">
           <button id="onlineCreateRoom" class="btn btn-primary" type="button">ルームを作成</button>
           <input id="onlineRoomCode" maxlength="6" autocomplete="off" placeholder="6文字のルームコード" aria-label="ルームコード">
-          <button id="onlineJoinRoom" class="btn btn-ghost" type="button">コードで参加</button>
+          <button id="onlineJoinRoom" class="btn btn-ghost" type="button">対戦に参加</button>
+          <button id="onlineWatchRoom" class="btn btn-ghost" type="button">観戦する</button>
+          <button id="onlineCopyRoomCode" class="btn btn-ghost" type="button">コードをコピー</button>
           <button id="onlineLeaveRoom" class="btn btn-ghost" type="button" disabled>退出</button>
         </div>
         <div id="onlineRoomStatus" class="online-room-status">オンライン対戦を始めるには、ルームを作成するか友達のコードで参加してください。</div>
@@ -823,7 +825,7 @@ renderAll();
       .catch(e=>onlineStatus('演出同期エラー：'+e.message,true));
   }
   function queueGuestOnlineAnimation(animation){
-    if(online.mode!=='guest'||!animation?.type)return;
+    if(!['guest','spectator'].includes(online.mode)||!animation?.type)return;
     guestAnimationQueue.push(animation);
     if(guestAnimationBusy)return;
     guestAnimationBusy=true;
@@ -1569,9 +1571,11 @@ renderAll();
     const active=online.mode!=='offline';
     byId('onlineCreateRoom').disabled=active;
     byId('onlineJoinRoom').disabled=active;
+    byId('onlineWatchRoom').disabled=active;
+    byId('onlineCopyRoomCode').disabled=!online.code;
     byId('onlineLeaveRoom').disabled=!active;
     byId('matchStart').disabled=online.mode==='guest'||(online.mode==='host'&&(!online.roomData?.guestTeam||(mg&&!mg.finished)));
-    const guest=online.mode==='guest';
+    const guest=online.mode==='guest'||online.mode==='spectator';
     ['matchPause','matchResume','matchNextPitch','matchPitchType','matchPitchCourse','matchBatMode','matchPitcher','matchDecisionResume','matchReset'].forEach(id=>{const el=byId(id);if(el)el.disabled=guest;});
   }
   function detachOnlineListener(){
@@ -1592,10 +1596,10 @@ renderAll();
       }else{
         onlineStatus('ルームコード：'+online.code+' ／ '+online.hostName+' のルームに参加中です。ホストが試合を開始します。');
       }
-      if(online.mode==='guest'&&!data.state&&(data.status==='ready'||data.status==='waiting')){
+      if((online.mode==='guest'||online.mode==='spectator')&&!data.state&&(data.status==='ready'||data.status==='waiting')){
         if(mg){stopAuto();mg=null;leaveMatchStageMode();byId('matchResult').classList.add('hidden');byId('matchStatus').textContent='ホストが試合を開始するまで待っています。';}
       }
-      if(online.mode==='guest'&&data.state&&data.state.mg&&data.state.updatedAt>online.lastStateAt){
+      if((online.mode==='guest'||online.mode==='spectator')&&data.state&&data.state.mg&&data.state.updatedAt>online.lastStateAt){
         online.lastStateAt=data.state.updatedAt;
         stopAuto();
         const guestNeedsStadium=!mg;
@@ -1614,7 +1618,7 @@ renderAll();
         render();
       }
       if(online.mode==='host'&&mg?.paused&&mg.importantPause)maybeResolveOnlineDecision(data);
-      if(online.mode==='guest'&&data.animation&&Number(data.animation.seq)>online.lastAnimationSeq){
+      if((online.mode==='guest'||online.mode==='spectator')&&data.animation&&Number(data.animation.seq)>online.lastAnimationSeq){
         online.lastAnimationSeq=Number(data.animation.seq);
         queueGuestOnlineAnimation(data.animation);
       }
@@ -1688,6 +1692,31 @@ renderAll();
       onlineStatus('参加しました。ホストが試合を開始するまで待ってください。');
     }catch(e){onlineStatus('参加できません：'+e.message,true);}
   }
+  async function watchOnlineRoom(){
+    try{
+      const uid=window.firebase?.auth?.().currentUser?.uid;
+      if(!uid)throw new Error('Firebaseにログインできていません。接続状態を確認してください。');
+      const code=byId('onlineRoomCode').value.trim().toUpperCase().replace(/[^A-Z0-9]/g,'');
+      if(code.length!==6)throw new Error('6文字のルームコードを入力してください。');
+      const ref=firebase.database().ref('yosephRooms/'+code),snapshot=await ref.once('value'),data=snapshot.val();
+      if(!data)throw new Error('そのルームコードは見つかりません。');
+      if(data.hostUid===uid||data.guestUid===uid)throw new Error('対戦参加者は観戦モードではなく、対戦画面を利用してください。');
+      activateOnline('spectator',code,ref,data,uid);
+      onlineStatus(data.state?.mg?'観戦中：試合の進行を同期しています。':'観戦待機中：試合開始を待っています。');
+    }catch(e){onlineStatus('観戦できません：'+e.message,true);}
+  }
+  async function copyOnlineRoomCode(){
+    const code=online.code||byId('onlineRoomCode').value.trim().toUpperCase();
+    if(!code){onlineStatus('先にルームを作成するか参加してください。',true);return;}
+    try{
+      if(navigator.clipboard?.writeText)await navigator.clipboard.writeText(code);
+      else{
+        const field=byId('onlineRoomCode');field.value=code;field.focus();field.select();
+        if(!document.execCommand('copy'))throw new Error('コピーできませんでした。コードを長押ししてコピーしてください。');
+      }
+      onlineStatus('ルームコード「'+code+'」をコピーしました。友達に共有できます。');
+    }catch(e){onlineStatus('コピーできませんでした。コードを長押ししてコピーしてください。',true);}
+  }
   async function leaveOnlineRoom(){
     const old=online;
     detachOnlineListener();
@@ -1704,6 +1733,8 @@ renderAll();
   }
   byId('onlineCreateRoom').addEventListener('click',createOnlineRoom);
   byId('onlineJoinRoom').addEventListener('click',joinOnlineRoom);
+  byId('onlineWatchRoom').addEventListener('click',watchOnlineRoom);
+  byId('onlineCopyRoomCode').addEventListener('click',copyOnlineRoomCode);
   byId('onlineLeaveRoom').addEventListener('click',leaveOnlineRoom);
   byId('onlineRoomCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
 
