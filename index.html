@@ -151,6 +151,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView.match-active .stadium-controls,#matchView.match-active .stadium-help{display:none}
 #matchView.match-active #matchDecisionPanel{position:absolute;z-index:5;left:50%;bottom:18px;transform:translateX(-50%);width:min(92%,560px);margin:0;background:rgba(255,248,233,.96);box-shadow:0 8px 28px rgba(0,0,0,.28)}
 #matchView.match-active #stadiumStage{overflow:hidden}
+#matchTacticsControls,#matchNextPitch{display:none!important}
 .match-duel-bar{display:none}
 #matchView.match-active .match-duel-bar{display:flex;position:absolute;z-index:4;top:12px;left:50%;transform:translateX(-50%);width:min(86%,520px);justify-content:center;align-items:center;gap:10px;flex-wrap:wrap;padding:9px 14px;border-radius:12px;background:rgba(12,35,27,.88);color:#fff;box-shadow:0 4px 16px rgba(0,0,0,.25);pointer-events:none}
 #matchView.match-playing.match-active .match-stadium-host{position:fixed;inset:0;z-index:1000;width:100vw;height:100dvh;margin:0;background:#071b12;overflow:hidden}
@@ -307,9 +308,9 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 
 
 #matchDecisionTouch button small{font-size:.78rem;font-weight:950;padding:3px 7px;border-radius:6px;display:inline-block}
-#matchDecisionTouch button small.pct-good{color:#075b2c;background:#c9f2d7}
-#matchDecisionTouch button small.pct-mid{color:#795000;background:#ffedb5}
-#matchDecisionTouch button small.pct-bad{color:#a21b25;background:#ffd8da}
+#matchDecisionTouch button small.pct-good,
+#matchDecisionTouch button small.pct-mid,
+#matchDecisionTouch button small.pct-bad{color:#fff;background:rgba(24,38,31,.9);border:1px solid rgba(255,255,255,.72)}
 
 </style>
 </head>
@@ -1288,9 +1289,11 @@ renderAll();
       const activeCommands=mg.activeDecisionCommands&&mg.activeDecisionId===mg.decisionId?mg.activeDecisionCommands:null;
       const batterRole=side===0?'host':'guest',pitcherRole=side===0?'guest':'host';
       const batterCommand=activeCommands?.[batterRole],pitcherCommand=activeCommands?.[pitcherRole];
+      const pendingOfflineBatMode=online.mode==='offline'?mg.pendingOfflineBatMode:null;
       const mode=online.mode==='host'
         ?(batterCommand?.batMode&&batterCommand.batMode!=='random'?(modes[batterCommand.batMode]||randomMode()):randomMode())
-        :(modes[byId('matchBatMode').value]||modes.normal);
+        :(pendingOfflineBatMode?(modes[pendingOfflineBatMode]||randomMode()):randomMode());
+      if(pendingOfflineBatMode)mg.pendingOfflineBatMode=null;
       const pendingOfflinePitch=online.mode==='offline'?mg.pendingPitchCommand:null;
     const pitchType=online.mode==='host'
       ?(pitcherCommand?.pitchType&&pitcherCommand.pitchType!=='random'?pitcherCommand.pitchType:randomPitchType())
@@ -1686,7 +1689,13 @@ renderAll();
   byId('matchReset').addEventListener('click',()=>{if(online.mode==='host'&&online.roomRef)online.roomRef.update({status:online.roomData?.guestTeam?'ready':'waiting',state:null}).catch(e=>onlineStatus('リセット同期エラー：'+e.message));updateOnlineControls();});
   byId('matchPause').addEventListener('click',()=>{if(!mg||mg.finished||online.mode==='guest')return;stopAuto();mg.paused=true;mg.importantPause=false;byId('matchStatus').textContent='試合を一時停止中です。再開ボタンで続行できます。';byId('matchStatus').className='match-status warn';render();});
   byId('matchResume').addEventListener('click',startAuto);
-  byId('matchDecisionResume').addEventListener('click',()=>{if(mg&&mg.importantPause&&online.mode==='offline')mg.pendingPitchCommand={pitchType:byId('matchPitchType').value,course:byId('matchPitchCourse').value};startAuto();});
+  byId('matchDecisionResume').addEventListener('click',()=>{
+    if(mg&&mg.importantPause&&online.mode==='offline'){
+      mg.pendingOfflineBatMode=byId('matchBatMode').value||'normal';
+      mg.pendingPitchCommand={pitchType:byId('matchPitchType').value,course:byId('matchPitchCourse').value};
+    }
+    startAuto();
+  });
   byId('matchNextPitch').addEventListener('click',()=>{if(!mg||!mg.paused||online.mode==='guest')return;mg.paused=false;mg.importantPause=false;byId('matchDecisionPanel').classList.add('hidden');pitch();if(mg&&!mg.finished)startAuto();});
   byId('matchPitcher').addEventListener('change',()=>{if(mg){mg.pitcherIndex=Number(byId('matchPitcher').value||0);if(mg.half===1)addLog(`投手交代：${currentPitcher()?.name||'新投手'}`);render();}else renderPitcherAbility();});
   byId('matchPitchType').addEventListener('change',renderPitcherAbility);
@@ -2411,6 +2420,11 @@ renderAll();
       camera.fov=52;
       camera.position.set(-22,11.5,17);
       camera.lookAt(0,1.65,30);
+    }else if(mode==='diamond'){
+      // 打球後はホームから三塁・二塁・一塁までを一画面に収め、走者の生還を追える俯瞰にする。
+      camera.fov=57;
+      camera.position.set(0,39,69);
+      camera.lookAt(0,0,23);
     }else if(mode==='defense'){
       // Wider Eikan-style fielding angle: keep the ball and nearby fielders in frame.
       const d=options.direction??0,spot=options.position||new THREE.Vector3(0,0,12);
@@ -2571,6 +2585,7 @@ renderAll();
     const ballMat=new THREE.MeshStandardMaterial({color:0xfff4a8,emissive:0xff8a00,emissiveIntensity:1.15,roughness:.32});
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,18,14),ballMat);ball.castShadow=true;scene.add(ball);
     const startBall=new THREE.Vector3(0,1.45,36),start=performance.now(),duration=isHomeRun?5200:4700;
+    let diamondCameraShown=false;
     const travelDirection=destination.clone().sub(startBall).normalize();
     const followOffset=travelDirection.clone().multiplyScalar(-24);followOffset.y=trajectory==='fly'?19:13;
     let hitTrailCurve=null,beyond=null,outCurve=null;
@@ -2657,6 +2672,10 @@ renderAll();
           const gloveWorld=model.localToWorld(new THREE.Vector3(-.57,.82,.16));
           ball.position.copy(gloveWorld);
         }
+        if(matchCameraMode==='defense'&&kind==='hit'&&!diamondCameraShown&&t>.58){
+          diamondCameraShown=true;
+          window.setMatchCameraMode?.('diamond');
+        }
         if(matchCameraMode==='defense'){
           const desiredCamera=ball.position.clone().add(followOffset);
           camera.position.lerp(desiredCamera,.045);
@@ -2686,7 +2705,7 @@ renderAll();
               if(homerLight)scene.remove(homerLight);
             },1900);
           }
-          window.setMatchCameraMode?.('pitch');
+          window.setMatchCameraMode?.(kind==='hit'?'diamond':'pitch');
           resolve(model.userData.nameTagText||'守備選手');
         }
       }
