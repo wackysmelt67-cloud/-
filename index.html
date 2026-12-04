@@ -121,8 +121,16 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView .match-actions button{border:0;border-radius:10px;padding:10px 14px;background:var(--green);color:white;font-weight:750}
 #matchView .match-actions button.selected{background:var(--gold)}
 #matchView .match-actions button:disabled{opacity:.4}
-#matchView .match-bases{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:340px;margin:12px auto;text-align:center}
-#matchView .base-cell{padding:12px 5px;background:#f5f8f6;border:1px solid var(--line);border-radius:10px;font-weight:750}
+#matchView .match-bases{display:flex;justify-content:center;align-items:center;max-width:180px;min-height:112px;margin:10px auto 14px}
+#matchView .base-diamond{position:relative;width:116px;height:104px}
+#matchView .base-diamond::before{content:"";position:absolute;width:57px;height:57px;left:29px;top:24px;border:2px solid #8a9b90;transform:rotate(45deg);border-radius:3px;background:rgba(240,245,241,.65)}
+#matchView .base-marker{position:absolute;width:18px;height:18px;background:#fff;border:2px solid #77877d;transform:rotate(45deg);border-radius:2px;z-index:1;box-shadow:0 1px 3px #0002}
+#matchView .base-marker.occupied{background:#f3c744;border-color:#a77708;box-shadow:0 0 0 3px #f3c74444}
+#matchView .base-marker.first{right:12px;bottom:17px}
+#matchView .base-marker.second{left:49px;top:8px}
+#matchView .base-marker.third{left:12px;bottom:17px}
+#matchView .base-marker.home{left:49px;bottom:0;width:14px;height:14px;background:#dce6df;border-color:#718278}
+#matchView .base-diamond-label{position:absolute;inset:auto 0 0;text-align:center;font-size:0;}
 #matchView .match-log{background:#f5f8f6;border-radius:12px;padding:12px;min-height:115px;line-height:1.7;max-height:260px;overflow:auto}
 #matchView .match-status{padding:11px 13px;border-radius:11px;background:#eff7f1;margin:10px 0;font-weight:700}
 #matchView .pitcher-ability-panel{margin:12px 0;padding:12px 14px;border:1px solid var(--line);border-radius:12px;background:#f5f8f6}
@@ -1010,7 +1018,7 @@ renderAll();
     byId('matchLineups').innerHTML=mg.teams.map((roster,side)=>{const active=mg.batIndex[side]%roster.length;return '<div class="match-lineup-side"><strong>'+escapeHtml(namesForMatch[side]||'チーム')+(side===mg.half?'【攻撃中】':'【守備中】')+'</strong>'+roster.map((slot,i)=>'<div class="'+(i===active?'active':'')+'">'+(i+1)+'番 '+escapeHtml(player(slot.playerId)?.name||'選手')+(i===active?(side===mg.half?' ◀ 打席':' ◀ 次打者'):'')+'</div>').join('')+'</div>';}).join('');
     byId('matchTitle').textContent=mg.finished?'試合終了':mg.inning+'回'+(mg.half?'裏':'表')+'：'+(mg.half?escapeHtml(namesForMatch[1])+'攻撃・'+escapeHtml(namesForMatch[0])+'投手':escapeHtml(namesForMatch[0])+'攻撃・'+escapeHtml(namesForMatch[1])+'投手');
     byId('matchCount').textContent=`${mg.outs}アウト / ${mg.balls}ボール ${mg.strikes}ストライク`;
-    byId('matchBases').innerHTML=[1,2,0].map(i=>`<div class="base-cell">${['一塁','二塁','三塁'][i]} ${mg.bases[i]?'●':'◇'}</div>`).join('');
+    byId('matchBases').innerHTML=`<div class="base-diamond" role="img" aria-label="塁状況：一塁${mg.bases[0]?'走者あり':'空き'}、二塁${mg.bases[1]?'走者あり':'空き'}、三塁${mg.bases[2]?'走者あり':'空き'}"><span class="base-marker first ${mg.bases[0]?'occupied':''}"></span><span class="base-marker second ${mg.bases[1]?'occupied':''}"></span><span class="base-marker third ${mg.bases[2]?'occupied':''}"></span><span class="base-marker home"></span></div>`;
     const occupied=mg.bases.map((runner,i)=>runner!==null&&runner!==undefined?['一塁','二塁','三塁'][i]:null).filter(Boolean);
     const countDots=(count,max,kind)=>'<span class="count-dots">'+Array.from({length:max},(_,i)=>`<i class="count-dot ${kind} ${i<count?'active':''}"></i>`).join('')+'</span>';
     byId('matchLiveHud').innerHTML=`<div class="live-count"><span class="count-group">B ${countDots(mg.balls,4,'ball')}</span><span class="count-group">S ${countDots(mg.strikes,3,'strike')}</span><span class="count-group">O ${countDots(mg.outs,3,'out')}</span></div><div class="batter-live-ability">打者能力　ミート ${stat(currentBatter().p,'contact')} ／ パワー ${stat(currentBatter().p,'power')} ／ 走力 ${stat(currentBatter().p,'speed')}</div><div class="live-bases">走者：${occupied.length?occupied.join('・'):'なし'}</div>`;
