@@ -871,7 +871,7 @@ renderAll();
   const modes={normal:{label:'通常',contact:0,power:0,patience:0},contact:{label:'ミート重視',contact:15,power:-7,patience:0},power:{label:'強振',contact:-13,power:18,patience:-3},patient:{label:'慎重',contact:-3,power:-4,patience:15},aggressive:{label:'積極',contact:4,power:3,patience:-10}};
   function roster(){return window.yosephCurrentTeam?.()||[];}
   function player(id){return window.yosephGetPlayer?.(id)||{id:'cpu',name:'CPU',stats:{contact:55,power:55,eye:55,clutch:50,speed:50,defense:50,arm:50,pitchSpeed:120,control:55,breaking:50}};}
-  function matchPlayer(id,side){const base=player(id);if(base.id!=='ogata'||!mg?.ogataAwakened?.[side]||!base.awakening)return base;return {...base,stats:{...base.stats,...base.awakening},pitchTypes:base.awakeningPitchTypes||base.pitchTypes};}
+  function matchPlayer(id,side){const base=player(id);if(base.id!=='ogata'||!mg?.ogataAwakened?.[side]||!base.awakening)return base;return {...base,trajectory:4,stats:{...base.stats,...base.awakening},pitchTypes:base.awakeningPitchTypes||base.pitchTypes};}
   function teamName(){return (online.mode==='host'||online.mode==='guest')?(online.hostName||online.roomData?.hostName||'ホストチーム'):(byId('teamName')?.value?.trim()||'マイチーム');}
   function localTeamName(){return byId('teamName')?.value?.trim()||'マイチーム';}
   function stat(p,k,def=50){return Number(p?.stats?.[k]??def);}
