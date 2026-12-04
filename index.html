@@ -842,7 +842,7 @@ renderAll();
     })();
   }
   async function playGuestOnlineAnimation(animation){
-    if(online.mode!=='guest'||!animation?.type)return;
+    if(!['guest','spectator'].includes(online.mode)||!animation?.type)return;
     const p=animation.payload||{};
     const half=p.half??mg?.half??0;
     const batterId=mg?.teams?.[half]?.[mg?.batIndex?.[half]%6]?.playerId;
@@ -946,7 +946,7 @@ renderAll();
   function initGame(){
     const team=roster();
     if(team.length!==6){byId('matchStatus').textContent='先に「チーム編成」で6人を選び、保存してください。';byId('matchStatus').className='match-status warn';return;}
-    if(online.mode==='guest'){byId('matchStatus').textContent='ゲスト側はホストが試合を開始するまで待ってください。';return;}
+    if(online.mode==='guest'||online.mode==='spectator'){byId('matchStatus').textContent=online.mode==='spectator'?'観戦者は試合を開始できません。':'ゲスト側はホストが試合を開始するまで待ってください。';return;}
     let opponent=cpuRoster(),namesForMatch=[localTeamName(),'CPUチーム'];
     if(online.mode==='host'){
       if(!online.roomData?.guestTeam||!online.roomData?.guestUid){byId('matchStatus').textContent='友達がルームに参加するまで待ってください。';byId('matchStatus').className='match-status warn';return;}
@@ -1025,8 +1025,8 @@ renderAll();
     const occupied=mg.bases.map((runner,i)=>runner!==null&&runner!==undefined?['一塁','二塁','三塁'][i]:null).filter(Boolean);
     const countDots=(count,max,kind)=>'<span class="count-dots">'+Array.from({length:max},(_,i)=>`<i class="count-dot ${kind} ${i<count?'active':''}"></i>`).join('')+'</span>';
     byId('matchLiveHud').innerHTML=`<div class="live-count"><span class="count-group">B ${countDots(mg.balls,4,'ball')}</span><span class="count-group">S ${countDots(mg.strikes,3,'strike')}</span><span class="count-group">O ${countDots(mg.outs,3,'out')}</span></div><div class="batter-live-ability">打者能力　ミート ${stat(currentBatter().p,'contact')} ／ パワー ${stat(currentBatter().p,'power')} ／ 走力 ${stat(currentBatter().p,'speed')}${mg.ogataAwakened?.[mg.half]&&currentBatter().p.id==='ogata'?' ／ 覚醒中':''}</div><div class="live-bases">走者：${occupied.length?occupied.join('・'):'なし'}</div>`;
-    if(!(online.mode==='guest'&&guestAnimationBusy))window.syncMatchScene?.(mg.half,mg.bases,mg.teams[mg.half][mg.batIndex[mg.half]%6]?.playerId);
-    byId('matchNextPitch').disabled=mg.finished||!mg.paused||online.mode==='guest';
+    if(!(['guest','spectator'].includes(online.mode)&&guestAnimationBusy))window.syncMatchScene?.(mg.half,mg.bases,mg.teams[mg.half][mg.batIndex[mg.half]%6]?.playerId);
+    byId('matchNextPitch').disabled=mg.finished||!mg.paused||['guest','spectator'].includes(online.mode);
     byId('matchPause').disabled=mg.finished||mg.paused||online.mode==='guest';
     byId('matchResume').disabled=mg.finished||!mg.paused||online.mode==='guest';
     byId('matchDecisionPanel').classList.toggle('hidden',!mg.paused||!mg.importantPause);
@@ -1270,7 +1270,7 @@ renderAll();
     pitch();
   }
   function startAuto(){
-    if(!mg||mg.finished||online.mode==='guest')return;
+    if(!mg||mg.finished||['guest','spectator'].includes(online.mode))return;
     stopAuto();mg.paused=false;mg.importantPause=false;
     byId('matchStatus').textContent='試合は自動進行中です。重要場面では自動停止します。';
     byId('matchStatus').className='match-status';
@@ -1508,7 +1508,7 @@ renderAll();
   }
 
   function renderOnlineDecisionControls(){
-    const ownSide=online.mode==='host'?0:online.mode==='guest'?1:0;
+    const ownSide=online.mode==='host'?0:online.mode==='guest'?1:online.mode==='spectator'?-1:0;
     const userIsBatting=mg&&mg.half===ownSide;
     const tactics=byId('matchTacticsControls');
     if(tactics){const fields=[...tactics.querySelectorAll('.field')];fields.forEach((field,index)=>field.dataset.roleHidden=String(mg?((index===0)!==userIsBatting):false));}
@@ -1574,7 +1574,7 @@ renderAll();
     byId('onlineWatchRoom').disabled=active;
     byId('onlineCopyRoomCode').disabled=!online.code;
     byId('onlineLeaveRoom').disabled=!active;
-    byId('matchStart').disabled=online.mode==='guest'||(online.mode==='host'&&(!online.roomData?.guestTeam||(mg&&!mg.finished)));
+    byId('matchStart').disabled=['guest','spectator'].includes(online.mode)||(online.mode==='host'&&(!online.roomData?.guestTeam||(mg&&!mg.finished)));
     const guest=online.mode==='guest'||online.mode==='spectator';
     ['matchPause','matchResume','matchNextPitch','matchPitchType','matchPitchCourse','matchBatMode','matchPitcher','matchDecisionResume','matchReset'].forEach(id=>{const el=byId(id);if(el)el.disabled=guest;});
   }
