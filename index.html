@@ -1463,7 +1463,7 @@ renderAll();
       showPlayCall('プレーを続行します');
     }finally{
       if(mg){mg.animating=false;render();}
-      if(matchCameraMode==='defense')window.setMatchCameraMode?.('pitch');
+      window.setMatchCameraMode?.('pitch');
     }
   }
   function showResult(){
