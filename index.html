@@ -455,7 +455,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <div class="match-flex">
         <div class="field"><label for="matchInnings">試合イニング</label><select id="matchInnings"><option value="3">3イニング</option><option value="5">5イニング</option><option value="7">7イニング</option><option value="9" selected>9イニング</option></select></div>
         <div class="field" id="matchPitcherField"><label for="matchPitcher">投手交代</label><select id="matchPitcher"></select></div>
-        <button id="matchStart" class="btn btn-primary">試合開始</button><button id="tournamentStart" class="btn btn-ghost" type="button">4チームトーナメント</button><button id="stadiumAudioToggle" class="btn btn-ghost" type="button">球場音声：ON</button>
+        <button id="matchStart" class="btn btn-primary">試合開始</button><button id="tournamentStart" class="btn btn-primary" type="button">大会開始（準決勝1）</button><button id="stadiumAudioToggle" class="btn btn-ghost" type="button">球場音声：ON</button>
         <span id="matchResetHome"></span><button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
       <div class="online-lobby">
@@ -1688,9 +1688,18 @@ renderAll();
     byId('onlineWatchRoom').disabled=active;
     byId('onlineCopyRoomCode').disabled=!online.code;
     byId('onlineLeaveRoom').disabled=!active;
-    const tournamentRoom=!!online.roomData?.tournamentRoom,tournamentReady=tournamentRoom&&Object.keys(online.roomData?.participants||{}).length===4;
-    byId('tournamentStart').disabled=online.mode==='offline'?false:!(online.mode==='host'&&tournamentReady&&online.roomData?.tournament?.stage==='lobby');
-    byId('matchStart').disabled=['guest','spectator'].includes(online.mode)||(online.mode==='host'&&(tournamentRoom?(!tournamentReady||(mg&&!mg.finished)):(!online.roomData?.guestTeam||(mg&&!mg.finished))));
+    const tournamentRoom=!!online.roomData?.tournamentRoom;
+    const participants=online.roomData?.participants||{};
+    const participantCount=Object.keys(participants).filter(k=>!!participants[k]).length;
+    const tournamentReady=tournamentRoom&&participantCount===4;
+    const tournamentStage=online.roomData?.tournament?.stage||'lobby';
+    const tournamentStartButton=byId('tournamentStart');
+    tournamentStartButton.textContent=tournamentRoom
+      ? (tournamentStage==='lobby'?'大会開始（準決勝1）':tournamentStage==='semi2'?'大会進行中（準決勝2）':tournamentStage==='final'?'大会進行中（決勝）':'大会終了')
+      : '4チームトーナメント';
+    tournamentStartButton.disabled=online.mode==='offline'?false:!(online.mode==='host'&&tournamentReady&&tournamentStage==='lobby');
+    byId('matchStart').disabled=['guest','spectator'].includes(online.mode)
+      ||(online.mode==='host'&&(tournamentRoom||(!online.roomData?.guestTeam||(mg&&!mg.finished))));
     const guest=online.mode==='guest'||online.mode==='spectator';
     ['matchPause','matchResume','matchNextPitch','matchPitchType','matchPitchCourse','matchBatMode','matchPitcher','matchDecisionResume','matchReset'].forEach(id=>{const el=byId(id);if(el)el.disabled=guest;});
   }
