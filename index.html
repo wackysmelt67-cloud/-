@@ -1407,16 +1407,16 @@ renderAll();
           }
           playBatContactSound(grounderHit?'grounder':bases===4?'homer':bases===2||bases===3?'line':'fly');
           const defenseRoster=mg.teams[side===0?1:0]||[];
+          const direction=Math.floor(Math.random()*6);
           const targetPositions=[['P'],['2B'],['SS'],['RF'],['LF'],['CF']][direction]||[];
           const relevantFielders=defenseRoster.filter(slot=>targetPositions.includes(String(slot.position||'').toUpperCase()));
           const fielderPool=relevantFielders.length?relevantFielders:defenseRoster;
           const selectedFielder=fielderPool.map(slot=>{const p=matchPlayer(slot.playerId,1-side);return {p,speed:stat(p,'speed'),defense:stat(p,'defense')};})
             .sort((a,b)=>(b.speed*.42+b.defense*.58)-(a.speed*.42+a.defense*.58))[0];
           const fielderDefense=selectedFielder?.defense??50,fielderSpeed=selectedFielder?.speed??50;
-          const fieldingError=bases===1&&Math.random()<clamp(.075-(fielderDefense-50)*.00055-(fielderSpeed-50)*.00018,.012,.14);
+          const fieldingError=bases===1&&Math.random()<clamp(.105-(fielderDefense-50)*.0007-(fielderSpeed-50)*.00025,.025,.20);
           mg.stats[side][batterIdx].ab++;
           const oldBases=mg.bases.slice();
-          const direction=Math.floor(Math.random()*6);
           const fieldingKind=grounderHit?'grounder':'hit';
           const fieldingOutcome=fieldingError?'error':grounderHit?'race':undefined;
           publishOnlineAnimation('fielding',{bases,half:side,kind:fieldingKind,direction,trajectory,outcome:fieldingOutcome});
@@ -1485,7 +1485,7 @@ renderAll();
         }else if(roll<contact*.82+.12){
           mg.strikes=Math.min(2,mg.strikes+1);showPlayCall('ファウル！');addLog('ファウル。');
         }else{
-          const grounder=Math.random()<.52,direction=Math.floor(Math.random()*6),fine=Math.random()<.22;
+          const grounder=Math.random()<.52,direction=Math.floor(Math.random()*6),fine=Math.random()<.08;
           const trajectory=grounder?'grounder':Math.random()<.58?'line':'fly';
           const fieldingTeam=mg.teams[side===0?1:0]||[];
           const targetPositions=[['P'],['2B'],['SS'],['RF'],['LF'],['CF']][direction]||[];
@@ -1495,8 +1495,8 @@ renderAll();
             .sort((a,b)=>(b.speed*.42+b.defense*.58)-(a.speed*.42+a.defense*.58))[0];
           const averageDefense=selectedFielder?.defense??50,fielderSpeed=selectedFielder?.speed??50;
           const outChance=clamp(.76+(averageDefense-50)*.0038+(fielderSpeed-50)*.0018-(stat(batter,'speed')-50)*.0038,.40,.96);
-          const grounderOut=Math.random()<outChance,kind=grounder?'grounder':'out';
-          const catchFailed=!grounder&&!fine&&Math.random()<clamp((1-outChance)*.45,.025,.12);
+          const grounderOut=Math.random()<clamp(.56+(averageDefense-50)*.0025+(fielderSpeed-50)*.001-(stat(batter,'speed')-50)*.0025,.30,.78),kind=grounder?'grounder':'out';
+          const catchFailed=!grounder&&!fine&&Math.random()<clamp(.24-(averageDefense-50)*.001-(fielderSpeed-50)*.0005,.10,.40);
           const fieldOutcome=grounder?(grounderOut?'out':'safe'):(catchFailed?'error':'out');
           playBatContactSound(trajectory==='grounder'?'grounder':trajectory==='line'?'line':'fly');
           publishOnlineAnimation('fielding',{bases:1,half:side,kind,direction,trajectory,outcome:fieldOutcome});
