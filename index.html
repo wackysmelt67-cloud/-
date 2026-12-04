@@ -1406,12 +1406,19 @@ renderAll();
             else if(flyHitRoll<homeRunRate+doubleRate+tripleRate)bases=3;
           }
           playBatContactSound(grounderHit?'grounder':bases===4?'homer':bases===2||bases===3?'line':'fly');
-          const fieldingError=bases===1&&Math.random()<.06;
+          const defenseRoster=mg.teams[side===0?1:0]||[];
+          const targetPositions=[['P'],['2B'],['SS'],['RF'],['LF'],['CF']][direction]||[];
+          const relevantFielders=defenseRoster.filter(slot=>targetPositions.includes(String(slot.position||'').toUpperCase()));
+          const fielderPool=relevantFielders.length?relevantFielders:defenseRoster;
+          const selectedFielder=fielderPool.map(slot=>{const p=matchPlayer(slot.playerId,1-side);return {p,speed:stat(p,'speed'),defense:stat(p,'defense')};})
+            .sort((a,b)=>(b.speed*.42+b.defense*.58)-(a.speed*.42+a.defense*.58))[0];
+          const fielderDefense=selectedFielder?.defense??50,fielderSpeed=selectedFielder?.speed??50;
+          const fieldingError=bases===1&&Math.random()<clamp(.075-(fielderDefense-50)*.00055-(fielderSpeed-50)*.00018,.012,.14);
           mg.stats[side][batterIdx].ab++;
           const oldBases=mg.bases.slice();
           const direction=Math.floor(Math.random()*6);
           const fieldingKind=grounderHit?'grounder':'hit';
-          const fieldingOutcome=grounderHit?(fieldingError?'safe':'race'):undefined;
+          const fieldingOutcome=fieldingError?'error':grounderHit?'race':undefined;
           publishOnlineAnimation('fielding',{bases,half:side,kind:fieldingKind,direction,trajectory,outcome:fieldingOutcome});
           publishOnlineAnimation('running',{half:side,bases,oldBases});
           // 打球と同時に走者をスタート。守備と走塁を並行して見せ、送球が終わってから結果を確定する。
@@ -1431,7 +1438,6 @@ renderAll();
           const fielderName=animationResults?.[0]||'守備選手';
           window.setMatchCameraMode?.('pitch');
           // 無走者のゴロ性単打では、一塁送球が打者走者に間に合うかを走力・守備力・肩で判定。
-          const defenseRoster=mg.teams[side===0?1:0]||[];
           const defenseAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(matchPlayer(slot.playerId,1-side),'defense'),0)/defenseRoster.length:50;
           const armAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(matchPlayer(slot.playerId,1-side),'arm'),0)/defenseRoster.length:50;
           const emptyBases=oldBases.every(r=>r===null||r===undefined);
@@ -1482,8 +1488,13 @@ renderAll();
           const grounder=Math.random()<.52,direction=Math.floor(Math.random()*6),fine=Math.random()<.22;
           const trajectory=grounder?'grounder':Math.random()<.58?'line':'fly';
           const fieldingTeam=mg.teams[side===0?1:0]||[];
-          const averageDefense=fieldingTeam.length?fieldingTeam.reduce((sum,slot)=>sum+stat(matchPlayer(slot.playerId,1-side),'defense'),0)/fieldingTeam.length:50;
-          const outChance=clamp(.78+(averageDefense-50)*.003-(stat(batter,'speed')-50)*.004,.55,.94);
+          const targetPositions=[['P'],['2B'],['SS'],['RF'],['LF'],['CF']][direction]||[];
+          const relevantFielders=fieldingTeam.filter(slot=>targetPositions.includes(String(slot.position||'').toUpperCase()));
+          const fielderPool=relevantFielders.length?relevantFielders:fieldingTeam;
+          const selectedFielder=fielderPool.map(slot=>{const p=matchPlayer(slot.playerId,1-side);return {p,speed:stat(p,'speed'),defense:stat(p,'defense')};})
+            .sort((a,b)=>(b.speed*.42+b.defense*.58)-(a.speed*.42+a.defense*.58))[0];
+          const averageDefense=selectedFielder?.defense??50,fielderSpeed=selectedFielder?.speed??50;
+          const outChance=clamp(.76+(averageDefense-50)*.0038+(fielderSpeed-50)*.0018-(stat(batter,'speed')-50)*.0038,.40,.96);
           const grounderOut=Math.random()<outChance,kind=grounder?'grounder':'out';
           const catchFailed=!grounder&&!fine&&Math.random()<clamp((1-outChance)*.45,.025,.12);
           const fieldOutcome=grounder?(grounderOut?'out':'safe'):(catchFailed?'error':'out');
@@ -2301,6 +2312,7 @@ renderAll();
   }
   function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
     const group=new THREE.Group();
+    group.userData.playerStats=player?.stats||{};group.userData.playerId=player?.id||'unknown';
     const isHigo=player?.id==='higo';
     const isIwano=player?.id==='iwano';
     const isOgata=player?.id==='ogata';
@@ -2770,8 +2782,13 @@ renderAll();
       homerSpotlight.position.set(landing.x,15,landing.z);homerSpotlight.renderOrder=90;scene.add(homerSpotlight);
       homerLight=new THREE.PointLight(0xffd86b,6,46,2);homerLight.position.set(landing.x,21,landing.z);scene.add(homerLight);
     };
-    const primary=fielders.map(model=>({model,distance:model.position.distanceTo(destination)}))
-      .filter(entry=>entry.model.visible).sort((a,b)=>a.distance-b.distance)[0];
+    const primary=fielders.map(model=>{
+      const st=model.userData.playerStats||{},speed=Number(st.speed??50),defense=Number(st.defense??50);
+      const distance=model.position.distanceTo(destination);
+      // 走力が高い選手ほど遠い打球にも追いつきやすく、守備力が高い選手は反応・捕球の評価を上げる。
+      const rangeFactor=1.22-(speed-50)*.0032-(defense-50)*.0018;
+      return {model,distance,effectiveDistance:distance*rangeFactor-(defense-50)*.012};
+    }).filter(entry=>entry.model.visible).sort((a,b)=>a.effectiveDistance-b.effectiveDistance)[0];
     if(!primary){if(homerSpotlight){scene.remove(homerSpotlight);homerSpotlight.geometry.dispose();homerSpotlight.material.dispose();}if(homerLight)scene.remove(homerLight);return Promise.resolve();}
     window.setMatchCameraMode?.('defense',{direction,position:primary.model.position});
     // 守備は担当野手1人だけが打球へ走り、グラブを出して捕球する。
