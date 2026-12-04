@@ -2822,8 +2822,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // 襟と袖のライン
     ctx.strokeStyle=trim;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-39);ctx.lineTo(0,-33);ctx.lineTo(5,-39);ctx.stroke();
     const pitching=pose==='pitcher';
-    const armSwing=pitching?Math.sin(anim*Math.PI*2)*13:(running?gait*5:0);
-    ctx.strokeStyle=jersey;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-9,-36);ctx.lineTo(-17-armSwing,-23+(pitching?Math.cos(anim*Math.PI*2)*5:0));ctx.moveTo(9,-36);ctx.lineTo(17+armSwing,-23-(pitching?Math.cos(anim*Math.PI*2)*5:0));ctx.stroke();
+    const pitchPhase=(performance.now()-motionStart)/1250;const armSwing=pitching?Math.sin(pitchPhase*Math.PI*2)*13:(running?gait*5:0);
+    ctx.strokeStyle=jersey;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-9,-36);ctx.lineTo(-17-armSwing,-23+(pitching?Math.cos(pitchPhase*Math.PI*2)*5:0));ctx.moveTo(9,-36);ctx.lineTo(17+armSwing,-23-(pitching?Math.cos(pitchPhase*Math.PI*2)*5:0));ctx.stroke();
     ctx.strokeStyle='#253247';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-9,-36);ctx.lineTo(-17-armSwing,-23);ctx.moveTo(9,-36);ctx.lineTo(17+armSwing,-23);ctx.stroke();
     // 打者のバット・構え
     if(isBatter){
@@ -2930,8 +2930,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       ctx.restore();
     }
     // ボール：投球の伸び、打球の放物線、回転・残像・着地後のバウンド
-    if(['pitch','swing','batter','fielding','runner'].includes(mode)){
-      let bx=w*.5,by=h*.56,r=Math.max(4,w*.009),spin=performance.now()*.018,trail=[];
+    {
+      // 待機中もボールを表示し、投球・打球中は軌道に沿って動かす
+      let bx=w*.5,by=h*(fieldMode?.605:.56),r=Math.max(5,w*.009),spin=performance.now()*.018,trail=[];
       if(motion==='pitch'){
         bx=w*(.5+.025*Math.sin(anim*Math.PI*2));by=h*(.51+.39*anim);
         r=Math.max(3,w*(.0035+anim*.014));
