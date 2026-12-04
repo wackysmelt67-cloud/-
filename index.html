@@ -1145,8 +1145,9 @@ renderAll();
     const endedHalf=mg.half;
     mg.outs=0;mg.balls=0;mg.strikes=0;
     if(endedHalf===0){
-      // 最終回表終了時に自チームがリードしていれば、後攻の攻撃は不要。
-      if(mg.inning>=mg.max&&mg.scores[0]>mg.scores[1]){
+      // 規定最終回の表だけ、先攻がリードしていれば裏を省略する。
+      // 延長戦では先攻が勝ち越しても、後攻の裏の攻撃を必ず行う。
+      if(mg.inning===mg.max&&!mg.extra&&mg.scores[0]>mg.scores[1]){
         mg.bases=[null,null,null];mg.finished=true;
         addLog('最終回表終了時点で自チームがリード！試合終了です。');
         return;
