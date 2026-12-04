@@ -1593,6 +1593,8 @@ renderAll();
       if(online.mode==='host'){
         if(data.guestTeam)onlineStatus('ルームコード：'+online.code+' ／ '+online.guestName+' が参加しました。試合開始を押してください。');
         else onlineStatus('ルームコード：'+online.code+' ／ 友達の参加を待っています。コードを共有してください。');
+      }else if(online.mode==='spectator'){
+        onlineStatus(data.state?.mg?'ルームコード：'+online.code+' ／ '+online.hostName+' 対 '+online.guestName+' を観戦中です。':'ルームコード：'+online.code+' ／ '+online.hostName+' のルームで試合開始を待っています。');
       }else{
         onlineStatus('ルームコード：'+online.code+' ／ '+online.hostName+' のルームに参加中です。ホストが試合を開始します。');
       }
