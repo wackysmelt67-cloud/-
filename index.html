@@ -2679,8 +2679,9 @@ renderAll();
           }else{
             ball.position.set(12,.72,24);
           }
-        }else if(kind==='out'&&outCurve&&outcome!=='error'&&t<.62){
-          ball.position.copy(outCurve.getPoint(t/.62));
+        }else if(kind==='out'&&outCurve&&outcome!=='error'&&t<.86){
+          // 捕球判定の打球は着地点まで同じ進行率で追い、途中で軌道が巻き戻らないようにする。
+          ball.position.copy(outCurve.getPoint(t/.86));
         }else if(kind==='hit'&&hitTrailCurve){
           // ライナー・フライは補間式の放物線で描き、必ず地面の着地点に収束させる。
           // Catmull-Romの制御点間オーバーシュートによる地面への潜り込み・不自然な跳ねを防ぐ。
