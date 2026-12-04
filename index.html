@@ -2807,9 +2807,13 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // 接地影と立体的な足元
     ctx.fillStyle='rgba(10,20,18,.28)';ctx.beginPath();ctx.ellipse(0,2,16,5,0,0,Math.PI*2);ctx.fill();
     ctx.lineCap='round';ctx.lineJoin='round';
-    // 脚（奥側→手前側）
-    ctx.strokeStyle='#172235';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-5,-7);ctx.lineTo(-8,8);ctx.moveTo(5,-7);ctx.lineTo(8,8);ctx.stroke();
-    ctx.strokeStyle='#263b55';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(-8,7);ctx.lineTo(-12,12);ctx.moveTo(8,7);ctx.lineTo(13,12);ctx.stroke();
+    // 脚：走塁・守備時は左右に振って走る
+    const running=pose==='run'||pose==='field'||(motion==='hit'&&pose==='fielder');
+    const gait=running?Math.sin(performance.now()/82):0;
+    const stride=running?gait*5:0;
+    ctx.strokeStyle='#172235';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-5,-7);ctx.lineTo(-8-stride,8);ctx.moveTo(5,-7);ctx.lineTo(8+stride,8);ctx.stroke();
+    ctx.strokeStyle='#263b55';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(-8-stride,7);ctx.lineTo(-12-stride,12);ctx.moveTo(8+stride,7);ctx.lineTo(13+stride,12);ctx.stroke();
+    if(running){ctx.translate(0,Math.abs(gait)*1.5);}
     // ユニフォーム胴体：肩幅・裾に立体感
     ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.moveTo(-11,-37);ctx.lineTo(12,-37);ctx.lineTo(15,-8);ctx.lineTo(-14,-8);ctx.closePath();ctx.fill();
     ctx.fillStyle=jersey;ctx.strokeStyle='#182333';ctx.lineWidth=1.8;
@@ -2817,11 +2821,13 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     ctx.fillStyle=trim;ctx.fillRect(-11,-14,22,2);
     // 襟と袖のライン
     ctx.strokeStyle=trim;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-39);ctx.lineTo(0,-33);ctx.lineTo(5,-39);ctx.stroke();
-    ctx.strokeStyle=jersey;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-9,-36);ctx.lineTo(-17,-23);ctx.moveTo(9,-36);ctx.lineTo(17,-23);ctx.stroke();
-    ctx.strokeStyle='#253247';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-9,-36);ctx.lineTo(-17,-23);ctx.moveTo(9,-36);ctx.lineTo(17,-23);ctx.stroke();
+    const pitching=pose==='pitcher';
+    const armSwing=pitching?Math.sin(anim*Math.PI*2)*13:(running?gait*5:0);
+    ctx.strokeStyle=jersey;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-9,-36);ctx.lineTo(-17-armSwing,-23+(pitching?Math.cos(anim*Math.PI*2)*5:0));ctx.moveTo(9,-36);ctx.lineTo(17+armSwing,-23-(pitching?Math.cos(anim*Math.PI*2)*5:0));ctx.stroke();
+    ctx.strokeStyle='#253247';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-9,-36);ctx.lineTo(-17-armSwing,-23);ctx.moveTo(9,-36);ctx.lineTo(17+armSwing,-23);ctx.stroke();
     // 打者のバット・構え
     if(isBatter){
-      ctx.save();ctx.translate(12,-34);ctx.rotate(swing?-1.2:-.62);
+      ctx.save();ctx.translate(12,-34);const batAngle=swing?(-.62-1.75*Math.sin(clamp(anim,0,1)*Math.PI/1.25)):-.62;ctx.rotate(batAngle);
       ctx.strokeStyle='#8a5a2b';ctx.lineWidth=5.5;ctx.beginPath();ctx.moveTo(0,8);ctx.lineTo(0,-34);ctx.stroke();
       ctx.strokeStyle='#d9ad68';ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-1,-29);ctx.lineTo(-1,-34);ctx.stroke();ctx.restore();
     }
@@ -2904,9 +2910,9 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // カメラ：投球・打撃は捕手側から打者と投手を大きく捉える
     if(fieldMode){
       const coords=[[.5,.59],[.69,.71],[.31,.71],[.18,.52],[.5,.42],[.82,.52]];
-      coords.forEach((p,i)=>player(w*p[0],h*p[1],clamp(w/620,.75,1.25),team[i%team.length],'home'));
+      coords.forEach((p,i)=>{const chasing=motion==='hit'&&i===2;const run=chasing?anim:0;player(w*(p[0]+(chasing?.12*run:0)),h*(p[1]-.08*run),clamp(w/620,.75,1.25),team[i%team.length],'home',chasing?'run':'ready');});
       player(home.x-w*.055,home.y-h*.035,clamp(w/560,.85,1.35),team[0]||{name:'打者'},'home','batter');
-      player(mound.x,mound.y-h*.01,clamp(w/620,.75,1.2),getPlayer('higo'),'away');
+      player(mound.x,mound.y-h*.01,clamp(w/620,.75,1.2),getPlayer('higo'),'away',motion==='pitch'?'pitcher':'ready');
       player(home.x,home.y+h*.015,clamp(w/620,.72,1.15),{name:'捕手'},'away');
       // 走塁中はランナーをカメラ中央寄りに
       if(mode==='runner'){
