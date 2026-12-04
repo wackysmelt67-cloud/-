@@ -2330,8 +2330,10 @@ renderAll();
     applyNameLabelVisibility();
     document.getElementById('matchView')?.classList.toggle('pitch-camera-active',mode==='pitch');
     if(mode==='pitch'){
-      // Pitcher-back view with enough distance to show pitcher, batter and catcher.
-      camera.fov=58;camera.position.set(0,6.5,1.5);camera.lookAt(0,1.7,34);
+      // 投球時は一塁側寄りの斜め俯瞰。投手から捕手までのボール軌道を画面内に収める。
+      camera.fov=52;
+      camera.position.set(-22,11.5,17);
+      camera.lookAt(0,1.65,30);
     }else if(mode==='defense'){
       // Wider Eikan-style fielding angle: keep the ball and nearby fielders in frame.
       const d=options.direction??0,spot=options.position||new THREE.Vector3(0,0,12);
