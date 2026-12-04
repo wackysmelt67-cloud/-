@@ -455,7 +455,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <div class="match-flex">
         <div class="field"><label for="matchInnings">試合イニング</label><select id="matchInnings"><option value="3">3イニング</option><option value="5">5イニング</option><option value="7">7イニング</option><option value="9" selected>9イニング</option></select></div>
         <div class="field" id="matchPitcherField"><label for="matchPitcher">投手交代</label><select id="matchPitcher"></select></div>
-        <button id="matchStart" class="btn btn-primary">試合開始</button><button id="stadiumAudioToggle" class="btn btn-ghost" type="button">球場音声：ON</button>
+        <button id="matchStart" class="btn btn-primary">試合開始</button><button id="tournamentStart" class="btn btn-ghost" type="button">4チームトーナメント</button><button id="stadiumAudioToggle" class="btn btn-ghost" type="button">球場音声：ON</button>
         <span id="matchResetHome"></span><button id="matchReset" class="btn btn-ghost">リセット</button>
       </div>
       <div class="online-lobby">
@@ -494,7 +494,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
       <p class="note">試合は自動進行します。二塁・三塁に走者がいるチャンス・ピンチではオンラインの両プレイヤーがそれぞれ指示を送信して再開します。「おまかせ」はランダム指示です。重要場面以外の打撃・投球・コースもランダムに選ばれます。「試合を一時停止」で任意のタイミングでも止められます。</p>
     </div>
     <div class="panel"><h2>試合経過</h2><div id="matchLog" class="match-log">試合開始を押してください。</div></div>
-    <div class="panel hidden" id="matchResult"><h2>試合結果</h2><div id="matchResultText"></div></div>
+    <div class="panel hidden" id="matchResult"><h2>試合結果</h2><div id="matchResultText"></div><button id="matchResultContinue" class="btn btn-primary" type="button">結果を確認して戻る</button></div>
   </section>
 
   <div class="footer">ヨゼフ栄冠ナイン — 開発版 v2 / 3D球場・選手配置</div>
@@ -951,11 +951,13 @@ renderAll();
     byId('matchResetHome').after(byId('matchReset'));
     requestAnimationFrame(()=>window.resizeStadium?.());
   }
+  let tournamentState=null;
   function initGame(){
     const team=roster();
     if(team.length!==6){byId('matchStatus').textContent='先に「チーム編成」で6人を選び、保存してください。';byId('matchStatus').className='match-status warn';return;}
     if(online.mode==='guest'||online.mode==='spectator'){byId('matchStatus').textContent=online.mode==='spectator'?'観戦者は試合を開始できません。':'ゲスト側はホストが試合を開始するまで待ってください。';return;}
     let opponent=cpuRoster(),namesForMatch=[localTeamName(),'CPUチーム'];
+    if(tournamentState){opponent=cpuRoster();namesForMatch=[localTeamName(),tournamentState.currentOpponentName||'CPUチーム'];}
     if(online.mode==='host'){
       if(!online.roomData?.guestTeam||!online.roomData?.guestUid){byId('matchStatus').textContent='友達がルームに参加するまで待ってください。';byId('matchStatus').className='match-status warn';return;}
       opponent=online.roomData.guestTeam;
@@ -1527,16 +1529,52 @@ renderAll();
     }
   }
   function showResult(){
+    if(mg?.resultShown)return;
+    if(mg)mg.resultShown=true;
+    stopAuto();
     leaveMatchStageMode();
     byId('matchResult').classList.remove('hidden');
     const resultNames=mg.teamNames||[teamName(),'CPUチーム'];
     const winner=mg.scores[0]===mg.scores[1]?'引き分け':mg.scores[0]>mg.scores[1]?resultNames[0]:resultNames[1];
     const lines=mg.teams[0].map((slot,i)=>{const p=player(slot.playerId),st=mg.stats[0][i];return `<tr><td>${escapeHtml(p.name)}</td><td>${st.ab}</td><td>${st.h}</td><td>${st.hr}</td><td>${st.rbi}</td></tr>`;}).join('');
-    byId('matchResultText').innerHTML=`<p><strong>${escapeHtml(winner)}の${winner==='引き分け'?'': '勝ち！'}</strong>　${mg.scores[0]} - ${mg.scores[1]}</p><h3>ホストチーム打撃成績</h3><div class="match-table"><table><thead><tr><th>選手</th><th>打数</th><th>安打</th><th>本塁打</th><th>打点</th></tr></thead><tbody>${lines}</tbody></table></div><p class="note">オンライン対戦は試作版です。試合進行はホスト側で自動処理し、ゲスト側には試合経過を同期します。</p>`;
-    byId('matchStatus').textContent='試合終了。新しい試合を始める場合は「試合開始」を押してください。';
+    const tournamentNote=tournamentState?`<h3>4チームトーナメント</h3><p>${tournamentState.round==='semi'?'準決勝':'決勝'}：${escapeHtml(resultNames[0])} vs ${escapeHtml(resultNames[1])}</p><p>もう一方の準決勝：${escapeHtml(tournamentState.cpuSemi[0])} ${tournamentState.cpuSemi[1]} - ${tournamentState.cpuSemi[2]} ${escapeHtml(tournamentState.cpuSemi[3])}</p>`:'';
+    byId('matchResultText').innerHTML=`<p><strong>${escapeHtml(winner)}の${winner==='引き分け'?'': '勝ち！'}</strong>　${mg.scores[0]} - ${mg.scores[1]}</p>${tournamentNote}<h3>ホストチーム打撃成績</h3><div class="match-table"><table><thead><tr><th>選手</th><th>打数</th><th>安打</th><th>本塁打</th><th>打点</th></tr></thead><tbody>${lines}</tbody></table></div><p class="note">オンライン対戦は試作版です。試合進行はホスト側で自動処理し、ゲスト側には試合経過を同期します。</p>`;
+    byId('matchStatus').textContent='試合終了。結果を確認して、タップで戻ってください。';
+    const cont=byId('matchResultContinue');
+    if(tournamentState){
+      const userWon=mg.scores[0]>mg.scores[1];
+      if(tournamentState.round==='semi'&&userWon){cont.textContent='決勝へ進む';tournamentState.pending='final';}
+      else if(tournamentState.round==='final'&&userWon){cont.textContent='優勝！トーナメントを終了';tournamentState.pending='champion';}
+      else{cont.textContent='トーナメント終了・戻る';tournamentState.pending='eliminated';}
+    }else cont.textContent='試合結果を閉じて戻る';
     updateOnlineControls();
   }
 
+  function continueFromResult(){
+    if(!mg?.finished)return;
+    byId('matchResult').classList.add('hidden');
+    if(tournamentState){
+      const pending=tournamentState.pending;
+      if(pending==='final'){
+        tournamentState.round='final';tournamentState.currentOpponentName=tournamentState.cpuSemi[0]===tournamentState.cpuSemi[3]?'CPU B':'CPU C';
+        tournamentState.pending=null;mg=null;byId('matchStatus').textContent='決勝戦です。「試合開始」を押してください。';
+        switchView('matchView');initGame();return;
+      }
+      const message=pending==='champion'?'優勝おめでとう！':pending==='eliminated'?'今回はここで敗退です。':'トーナメント終了';
+      byId('matchStatus').textContent=message;tournamentState=null;mg=null;switchView('teamView');return;
+    }
+    mg=null;switchView('teamView');
+  }
+  function startTournament(){
+    if(online.mode!=='offline'){byId('matchStatus').textContent='トーナメントはオフラインモードで利用できます。オンラインルームから退出して開始してください。';return;}
+    if(roster().length!==6){byId('matchStatus').textContent='先にチーム編成を6人そろえてください。';return;}
+    const cpuA='CPU A',cpuB='CPU B',cpuC='CPU C';
+    const scoreA=1+Math.floor(Math.random()*8),scoreB=1+Math.floor(Math.random()*8);
+    const winner=scoreA>=scoreB?cpuB:cpuC;
+    tournamentState={round:'semi',currentOpponentName:cpuA,cpuSemi:[cpuB,scoreA,cpuC,scoreB],cpuWinnerName:winner,pending:null};
+    byId('matchInnings').value='5';
+    switchView('matchView');initGame();
+  }
   function renderOnlineDecisionControls(){
     const ownSide=online.mode==='host'?0:online.mode==='guest'?1:online.mode==='spectator'?-1:0;
     const userIsBatting=mg&&mg.half===ownSide;
@@ -1771,6 +1809,8 @@ renderAll();
   byId('onlineRoomCode').addEventListener('input',e=>{e.target.value=e.target.value.toUpperCase().replace(/[^A-Z0-9]/g,'').slice(0,6);});
 
   byId('matchStart').addEventListener('click',initGame);
+  byId('tournamentStart').addEventListener('click',startTournament);
+  byId('matchResultContinue').addEventListener('click',continueFromResult);
   byId('stadiumAudioToggle').addEventListener('click',()=>setStadiumAudioEnabled(!stadiumAudioEnabled));
   updateOnlineControls();
   byId('matchReset').addEventListener('click',()=>{stopAuto();mg=null;leaveMatchStageMode();byId('matchResult').classList.add('hidden');byId('matchDecisionPanel').classList.add('hidden');byId('matchTitle').textContent='試合開始前';byId('matchUserScore').textContent='0';byId('matchCpuScore').textContent='0';byId('matchCount').textContent='---';byId('matchLog').textContent='試合開始を押してください。';byId('matchNextPitch').disabled=true;byId('matchPause').disabled=true;byId('matchResume').disabled=true;byId('matchStatus').textContent='試合をリセットしました。';});
