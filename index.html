@@ -1961,11 +1961,59 @@ renderAll();
     group.add(sprite);group.userData.spriteCharacter=sprite;group.userData.spriteTexture=texture;
     return sprite;
   }
+  function createKawamotoSprite(group,cpu=false){
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=768;
+    const c=canvas.getContext('2d');
+    const outline='#292522',skin='#efbd9e',jersey=cpu?'#172d55':'#f7f8fb',trim=cpu?'#f5f6fa':'#183765',pants=cpu?'#f1f2f3':'#f7f8fb';
+    const path=(fn,fill,stroke=outline,lw=12)=>{c.beginPath();fn();if(fill){c.fillStyle=fill;c.fill();}if(stroke){c.lineWidth=lw;c.lineJoin='round';c.lineCap='round';c.strokeStyle=stroke;c.stroke();}};
+    const round=(x,y,w,h,r,fill,stroke=outline,lw=12)=>{c.beginPath();c.roundRect(x,y,w,h,r);c.fillStyle=fill;c.fill();if(stroke){c.lineWidth=lw;c.strokeStyle=stroke;c.stroke();}};
+    // 脚とスパイク
+    path(()=>{c.moveTo(155,605);c.lineTo(245,605);c.lineTo(238,688);c.lineTo(145,688);c.closePath();},pants);
+    path(()=>{c.moveTo(270,605);c.lineTo(355,605);c.lineTo(367,688);c.lineTo(276,688);c.closePath();},pants);
+    round(112,675,145,58,18,'#172d49');round(268,675,145,58,18,'#172d49');
+    c.strokeStyle='#d8e0e8';c.lineWidth=8;c.beginPath();c.moveTo(140,704);c.lineTo(230,704);c.moveTo(295,704);c.lineTo(385,704);c.stroke();
+    // ユニフォームと腕
+    path(()=>{c.moveTo(155,355);c.lineTo(88,412);c.lineTo(108,535);c.lineTo(168,525);c.lineTo(180,430);},jersey);
+    path(()=>{c.moveTo(357,355);c.lineTo(424,412);c.lineTo(404,535);c.lineTo(344,525);c.lineTo(332,430);},jersey);
+    path(()=>{c.moveTo(164,345);c.quadraticCurveTo(256,310,348,345);c.lineTo(372,575);c.quadraticCurveTo(256,608,140,575);c.closePath();},jersey);
+    path(()=>{c.moveTo(214,337);c.lineTo(256,375);c.lineTo(298,337);},null,trim,18);
+    c.fillStyle=trim;c.fillRect(148,570,216,22);round(239,568,34,28,4,'#c5a65a',outline,6);
+    c.fillStyle=trim;c.fillRect(100,510,66,17);c.fillRect(346,510,66,17);
+    // 黒髪の丸いシルエットと、額にかかる前髪
+    path(()=>{c.moveTo(119,244);c.quadraticCurveTo(89,174,120,111);c.quadraticCurveTo(157,48,256,48);c.quadraticCurveTo(355,48,392,111);c.quadraticCurveTo(423,174,393,247);c.lineTo(365,224);c.lineTo(344,260);c.lineTo(319,220);c.lineTo(291,255);c.lineTo(263,217);c.lineTo(232,257);c.lineTo(203,220);c.lineTo(174,255);c.lineTo(149,218);c.closePath();},'#17191d');
+    path(()=>{c.moveTo(142,112);c.quadraticCurveTo(195,66,256,67);c.quadraticCurveTo(328,63,370,115);},null,'#41444a',9);
+    path(()=>{c.moveTo(176,104);c.lineTo(169,191);c.moveTo(222,80);c.lineTo(216,191);c.moveTo(271,78);c.lineTo(278,190);c.moveTo(322,91);c.lineTo(339,193);},null,'#30343a',8);
+    // 顔と耳
+    path(()=>{c.ellipse(256,224,130,143,0,0,Math.PI*2);},skin);
+    path(()=>{c.ellipse(124,244,25,40,0,0,Math.PI*2);},skin);
+    path(()=>{c.ellipse(388,244,25,40,0,0,Math.PI*2);},skin);
+    // 前髪を顔の輪郭に沿わせる
+    path(()=>{c.moveTo(128,190);c.quadraticCurveTo(144,145,180,133);c.lineTo(174,205);c.lineTo(208,159);c.lineTo(214,211);c.lineTo(249,153);c.lineTo(259,210);c.lineTo(298,157);c.lineTo(301,211);c.lineTo(341,165);c.lineTo(345,217);c.lineTo(382,190);},null,'#17191d',18);
+    // 大きくはっきりした目と眉
+    path(()=>{c.moveTo(151,198);c.quadraticCurveTo(190,176,229,198);},null,'#252326',13);
+    path(()=>{c.moveTo(283,198);c.quadraticCurveTo(322,176,361,198);},null,'#252326',13);
+    path(()=>{c.ellipse(194,238,34,39,0,0,Math.PI*2);},'#fffdf8',outline,7);
+    path(()=>{c.ellipse(318,238,34,39,0,0,Math.PI*2);},'#fffdf8',outline,7);
+    path(()=>{c.ellipse(199,240,15,22,0,0,Math.PI*2);},'#242326',null);
+    path(()=>{c.ellipse(313,240,15,22,0,0,Math.PI*2);},'#242326',null);
+    path(()=>{c.ellipse(204,231,6,8,0,0,Math.PI*2);},'#ffffff',null);
+    path(()=>{c.ellipse(318,231,6,8,0,0,Math.PI*2);},'#ffffff',null);
+    // 鼻と口元を覆う白いマスク
+    path(()=>{c.moveTo(171,270);c.quadraticCurveTo(256,250,341,270);c.lineTo(358,330);c.quadraticCurveTo(346,374,256,393);c.quadraticCurveTo(166,374,154,330);c.closePath();},'#fffdfd',outline,9);
+    c.strokeStyle='#d7d3d5';c.lineWidth=6;c.beginPath();c.moveTo(171,276);c.quadraticCurveTo(148,291,143,324);c.moveTo(341,276);c.quadraticCurveTo(364,291,369,324);c.stroke();
+    c.strokeStyle='#e5e0e2';c.lineWidth=5;c.beginPath();c.moveTo(256,277);c.lineTo(256,374);c.stroke();
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+    const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:texture,transparent:true,depthWrite:false}));
+    sprite.position.set(0,1.24,.05);sprite.scale.set(2.05,3.08,1);sprite.renderOrder=20;
+    group.add(sprite);group.userData.spriteCharacter=sprite;group.userData.spriteTexture=texture;
+    return sprite;
+  }
   function createPlayerModel(player,slotNumber,position,cpu=false,empty=false){
     const group=new THREE.Group();
     const isHigo=player?.id==='higo';
     const isIwano=player?.id==='iwano';
     const isOgata=player?.id==='ogata';
+    const isKawamoto=player?.id==='kawamoto';
     // 2.5D：トゥーン調の陰影で、立体形状にイラストらしいまとまりを加える。
     const toon=(color,roughness=.9)=>new THREE.MeshToonMaterial({color,roughness});
     // チームカラー：自チームは白、CPUは紺。選手の顔まわりは個別に作り込む。
@@ -2055,9 +2103,12 @@ renderAll();
     }else if(isOgata){
       group.children.forEach(child=>{child.visible=false;});
       createOgataSprite(group,cpu);
+    }else if(isKawamoto){
+      group.children.forEach(child=>{child.visible=false;});
+      createKawamotoSprite(group,cpu);
     }
     group.position.set(position[0],position[1],position[2]);
-    group.scale.setScalar(empty?.86:(isHigo||isIwano||isOgata)?1.32:1.25);
+    group.scale.setScalar(empty?.86:(isHigo||isIwano||isOgata||isKawamoto)?1.32:1.25);
     if(cpu)group.rotation.y=Math.PI;
     (playerGroup||scene).add(group);
     if(!empty)setModelLabel(group,slotNumber?(slotNumber+'番 '+player.name):player.name);
