@@ -1401,6 +1401,12 @@ renderAll();
             showPlayCall(resultLabel);
             addLog(batter.name+'：ゴロ。一塁へ送球、間に合ってアウト！');
           }else{
+            // ライナー・フライは走者処理より先に「打球が落ちた」ことを確定してから進塁を反映する。
+            if(!grounderHit&&bases!==4&&(trajectory==='line'||trajectory==='fly')){
+              const landingCall=trajectory==='line'?'ライナーが落ちた！':'フライが落ちた！';
+              showPlayCall(landingCall);
+              addLog(landingCall);
+            }
             runs=advanceHit(bases,side,batterIdx);
             if(!fieldingError){mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;}
             const hitName=['','ヒット','ツーベース','スリーベース','ホームラン'][bases];
@@ -1410,6 +1416,9 @@ renderAll();
             else if(bases===4){
               resultLabel=basesLoaded?'満塁ホームラン！':leadoff?'先頭打者ホームラン！':runs>=3?'3ランホームラン！':runs===2?'2ランホームラン！':'ホームラン！';
               showPlayCall(resultLabel+' '+batter.name,'home-run');
+            }else if(grounderHit&&bases===1){
+              resultLabel='内野安打！一塁セーフ！';
+              showPlayCall(resultLabel);
             }else if(runs>=2){
               resultLabel=runs===2?'タイムリーツーラン！':runs===3?'タイムリースリーラン！':runs+'点タイムリー！';
               showPlayCall(resultLabel+' '+hitName+'！');
@@ -2670,14 +2679,28 @@ renderAll();
           }else{
             ball.position.set(12,.72,24);
           }
-        }else if(kind==='out'&&outCurve&&t<.62){
+        }else if(kind==='out'&&outCurve&&outcome!=='error'&&t<.62){
           ball.position.copy(outCurve.getPoint(t/.62));
         }else if(kind==='hit'&&hitTrailCurve){
-          // フライ・ライナーは打球直後から連続した曲線で描き、フライはカメラに近づくほど大きく見せる。
-          ball.position.copy(hitTrailCurve.getPoint(t));
-          if(trajectory==='fly')ball.scale.setScalar(1+.65*t);
+          // ライナー・フライは補間式の放物線で描き、必ず地面の着地点に収束させる。
+          // Catmull-Romの制御点間オーバーシュートによる地面への潜り込み・不自然な跳ねを防ぐ。
+          const flightT=t,landingY=.34,arcHeight=trajectory==='fly'?17:3.8;
+          ball.position.set(
+            startBall.x+(beyond.x-startBall.x)*flightT,
+            startBall.y*(1-flightT)+landingY*flightT+4*arcHeight*flightT*(1-flightT),
+            startBall.z+(beyond.z-startBall.z)*flightT
+          );
+          if(trajectory==='fly')ball.scale.setScalar(1+.45*t);
         }else if(kind==='out'&&outCurve){
-          if(t<.86)ball.position.copy(outCurve.getPoint(Math.min(1,t/.86)));
+          if(outcome==='error'){
+            // 捕球失敗ならグラブに吸い込ませず、打球が地面へ落ちる軌道を見せる。
+            const flightT=t,landingY=.34,arcHeight=trajectory==='fly'?13:4.2;
+            ball.position.set(
+              startBall.x+(destination.x-startBall.x)*flightT,
+              startBall.y*(1-flightT)+landingY*flightT+4*arcHeight*flightT*(1-flightT),
+              startBall.z+(destination.z-startBall.z)*flightT
+            );
+          }else if(t<.86)ball.position.copy(outCurve.getPoint(Math.min(1,t/.86)));
           else ball.position.copy(model.localToWorld(new THREE.Vector3(-.57,.82,.16)));
         }else if(t<.62){
           ball.position.lerpVectors(startBall,new THREE.Vector3(destination.x,1.05,destination.z),runEase);
