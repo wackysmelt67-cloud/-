@@ -2929,17 +2929,32 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       player(w*.49,h*.91,1.35,{name:'捕手'},'away');
       ctx.restore();
     }
-    // ボール：投球時は手前に向かって大きく、打球時は遠近でサイズ変化
+    // ボール：投球の伸び、打球の放物線、回転・残像・着地後のバウンド
     if(['pitch','swing','batter','fielding','runner'].includes(mode)){
-      let bx=w*.5,by=h*.56,r=Math.max(4,w*.009);
-      if(motion==='pitch'){bx=w*(.5+.025*Math.sin(anim*Math.PI));by=h*(.53+.34*anim);r=Math.max(4,w*(.004+anim*.012));}
-      else if(motion==='hit'||motion==='fielding'){bx=w*(.5+.34*anim);by=h*(.56-.29*anim+Math.sin(anim*Math.PI)*.08);r=Math.max(3,w*(.012-.006*anim));}
-      else if(motion==='swing'){bx=w*.54;by=h*.67;r=Math.max(5,w*.012);}
-      // ボールの影と縫い目
-      ctx.fillStyle='rgba(0,0,0,.24)';ctx.beginPath();ctx.ellipse(bx+r*.5,by+r*1.25,r*.95,r*.35,0,0,Math.PI*2);ctx.fill();
-      const ballGrad=ctx.createRadialGradient(bx-r*.35,by-r*.4,1,bx,by,r);ballGrad.addColorStop(0,'#fff');ballGrad.addColorStop(.75,'#f2f1e8');ballGrad.addColorStop(1,'#aaa99e');
-      ctx.fillStyle=ballGrad;ctx.strokeStyle='#77766f';ctx.lineWidth=1.2;ctx.beginPath();ctx.arc(bx,by,r,0,Math.PI*2);ctx.fill();ctx.stroke();
-      ctx.strokeStyle='#c74444';ctx.lineWidth=Math.max(1,r*.13);ctx.beginPath();ctx.arc(bx-r*.1,by,r*.72,-1.05,.95);ctx.stroke();
+      let bx=w*.5,by=h*.56,r=Math.max(4,w*.009),spin=performance.now()*.018,trail=[];
+      if(motion==='pitch'){
+        bx=w*(.5+.025*Math.sin(anim*Math.PI*2));by=h*(.51+.39*anim);
+        r=Math.max(3,w*(.0035+anim*.014));
+        for(let k=5;k>=1;k--)trail.push({x:bx-w*.006*Math.sin(anim*Math.PI*2),y:by-k*h*.018,a:.12});
+      }else if(motion==='hit'||motion==='fielding'){
+        const flight=anim;
+        bx=w*(.5+.39*flight);by=h*(.57-.34*Math.sin(flight*Math.PI*.82)+.15*flight*flight);
+        r=Math.max(2,w*(.013-.009*flight));spin+=flight*30;
+        for(let k=1;k<=6;k++){const q=Math.max(0,flight-k*.018);trail.push({x:w*(.5+.39*q),y:h*(.57-.34*Math.sin(q*Math.PI*.82)+.15*q*q),a:.16*(1-k/7)});}
+        if(flight>.82){const bounce=Math.sin((flight-.82)*Math.PI*8)*h*.018*(1-flight);by+=Math.abs(bounce);}
+      }else if(motion==='swing'){
+        bx=w*(.52+.025*Math.sin(anim*Math.PI));by=h*(.69-.025*Math.sin(anim*Math.PI));r=Math.max(5,w*.011);
+      }
+      // 軌道の残像
+      trail.forEach(p=>{ctx.globalAlpha=p.a;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y,r*.55,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;
+      // ボールの地面影（飛球では少し小さく薄く）
+      const shadowY=motion==='pitch'?h*.91:motion==='hit'?h*(.78+.12*anim):by+r;
+      ctx.fillStyle='rgba(0,0,0,.28)';ctx.beginPath();ctx.ellipse(bx+r*.45,shadowY,Math.max(2,r*1.3),Math.max(1,r*.32),0,0,Math.PI*2);ctx.fill();
+      const ballGrad=ctx.createRadialGradient(bx-r*.35,by-r*.4,1,bx,by,r);ballGrad.addColorStop(0,'#fff');ballGrad.addColorStop(.72,'#f3f1e8');ballGrad.addColorStop(1,'#999990');
+      ctx.fillStyle=ballGrad;ctx.strokeStyle='#77766f';ctx.lineWidth=1.1;ctx.beginPath();ctx.arc(bx,by,r,0,Math.PI*2);ctx.fill();ctx.stroke();
+      // 回転する赤い縫い目
+      ctx.save();ctx.translate(bx,by);ctx.rotate(spin);ctx.strokeStyle='#c74444';ctx.lineWidth=Math.max(1,r*.13);
+      ctx.beginPath();ctx.arc(-r*.18,0,r*.68,-1.15,1.15);ctx.moveTo(r*.18,0);ctx.arc(r*.18,0,r*.68,Math.PI-.95,Math.PI+.95);ctx.stroke();ctx.restore();
     }
     // 画面下部のシーン表示はゲーム画面の邪魔をしない小さな字幕に
     if(mode!=='field'){
