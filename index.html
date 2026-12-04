@@ -2782,7 +2782,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   canvas.id='yoseph2DCanvas';canvas.setAttribute('aria-label','2D野球場・試合画面');
   stage.appendChild(canvas);
   const ctx=canvas.getContext('2d');
-  let w=1,h=1,dpr=1,mode='field',motion='idle',motionStart=0,motionData={},ball={x:.5,y:.48,z:0};
+  let w=1,h=1,dpr=1,mode='field',motion='idle',motionStart=0,motionData={},ball={x:.5,y:.48,z:0},anim=0,visualToken=0;
   let raf=0,visible=true;
   const palette={grass:'#3f8b50',grass2:'#347a45',dirt:'#c99a68',line:'#fff2d5',sky:'#8bc7e8',stand:'#263e55'};
   const roster=()=>window.yosephCurrentTeam?.()||[];
@@ -2862,8 +2862,8 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   }
   function draw(){
     if(!ctx)return;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);
-    const t=(performance.now()-motionStart)/1000,anim=motion==='idle'?0:clamp(t/1.25,0,1);
-    const fieldMode=mode==='field'||mode==='defense'||mode==='runner';
+    const t=(performance.now()-motionStart)/1000;anim=motion==='idle'?0:clamp(t/1.45,0,1);
+    const fieldMode=mode==='field'||mode==='defense'||mode==='runner'||mode==='fielding';
     let team=roster().map(s=>getPlayer(s.playerId));
     if(!team.length)team=[{id:'higo',name:'肥後'},{id:'iwano',name:'岩野'},{id:'kawamoto',name:'川本'},{id:'ogata',name:'尾形'}];
     // 空・スタンド・照明：奥行きのある球場背景
@@ -2896,26 +2896,29 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     ctx.fillStyle='#e4e0ca';ctx.font='bold '+Math.max(9,w*.018)+'px sans-serif';ctx.textAlign='center';
     for(let i=0;i<7;i++){const xx=w*(.07+i*.145);ctx.fillStyle=['#d6d1b8','#e7e4d7','#d5d9d0'][i%3];ctx.fillRect(xx,h*.365,w*.11,h*.022);ctx.fillStyle='#294b53';ctx.fillText(['YOSEPH','BASEBALL','STADIUM'][i%3],xx+w*.055,h*.382);}
     // ダイヤモンドを斜め奥行きで描画
-    const home={x:w*.5,y:h*.91},mound={x:w*.5,y:h*.65},first={x:w*.72,y:h*.78},second={x:w*.5,y:h*.52},third={x:w*.28,y:h*.78};
+    const home={x:w*.5,y:h*.88},mound={x:w*.5,y:h*.665},first={x:w*.665,y:h*.735},second={x:w*.5,y:h*.57},third={x:w*.335,y:h*.735};
     ctx.fillStyle='#b98254';ctx.beginPath();ctx.moveTo(home.x,home.y);ctx.lineTo(first.x,first.y);ctx.lineTo(second.x,second.y);ctx.lineTo(third.x,third.y);ctx.closePath();ctx.fill();
+    // ファウルラインはホームから外野方向へ自然に広げる
+    ctx.strokeStyle='#f4e7c8';ctx.lineWidth=Math.max(1.5,w*.003);ctx.beginPath();ctx.moveTo(home.x,home.y);ctx.lineTo(w*.055,h*.40);ctx.moveTo(home.x,home.y);ctx.lineTo(w*.945,h*.40);ctx.stroke();
     ctx.strokeStyle='#f4e7c8';ctx.lineWidth=Math.max(1.5,w*.003);ctx.beginPath();ctx.moveTo(home.x,home.y);ctx.lineTo(first.x,first.y);ctx.lineTo(second.x,second.y);ctx.lineTo(third.x,third.y);ctx.closePath();ctx.stroke();
     // 土の質感
     ctx.save();ctx.globalAlpha=.12;ctx.strokeStyle='#fff1d4';ctx.lineWidth=1;
     for(let i=0;i<90;i++){const xx=w*(.29+((i*37)%42)/100),yy=h*(.55+((i*19)%34)/100);ctx.beginPath();ctx.moveTo(xx,yy);ctx.lineTo(xx+3,yy+1);ctx.stroke();}ctx.restore();
     // マウンドの立体感
-    ctx.fillStyle='#8d5d3b';ctx.beginPath();ctx.ellipse(mound.x,mound.y+4,w*.034,h*.014,0,0,Math.PI*2);ctx.fill();
-    ctx.fillStyle='#d4a06d';ctx.beginPath();ctx.ellipse(mound.x,mound.y,w*.034,h*.012,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#8d5d3b';ctx.beginPath();ctx.ellipse(mound.x,mound.y+4,w*.026,h*.012,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#d4a06d';ctx.beginPath();ctx.ellipse(mound.x,mound.y,w*.026,h*.010,0,0,Math.PI*2);ctx.fill();
+    ctx.fillStyle='#f2e4c6';ctx.fillRect(mound.x-w*.009,mound.y-h*.002,w*.018,h*.004);
     // ベース
     [home,first,second,third].forEach((b,i)=>{ctx.save();ctx.translate(b.x,b.y);ctx.rotate(Math.PI/4);ctx.fillStyle='rgba(0,0,0,.22)';ctx.fillRect(-w*.009,-h*.006+2,w*.018,h*.012);ctx.fillStyle='#fffdf0';ctx.fillRect(-w*.009,-h*.006,w*.018,h*.012);ctx.restore();});
     // カメラ：投球・打撃は捕手側から打者と投手を大きく捉える
     if(fieldMode){
-      const coords=[[.5,.59],[.69,.71],[.31,.71],[.18,.52],[.5,.42],[.82,.52]];
-      coords.forEach((p,i)=>{const chasing=motion==='hit'&&i===2;const run=chasing?anim:0;player(w*(p[0]+(chasing?.12*run:0)),h*(p[1]-.08*run),clamp(w/620,.75,1.25),team[i%team.length],'home',chasing?'run':'ready');});
+      const coords=[[.5,.60],[.665,.70],[.335,.70],[.20,.49],[.5,.405],[.80,.49]];
+      coords.forEach((p,i)=>{const chasing=motion==='hit'&&i===2;const run=chasing?anim:0;player(w*(p[0]+(chasing?.20*run:0)),h*(p[1]-.12*run),clamp(w/620,.75,1.25),team[i%team.length],'home',chasing?'run':'ready');});
       player(home.x-w*.055,home.y-h*.035,clamp(w/560,.85,1.35),team[0]||{name:'打者'},'home','batter');
       player(mound.x,mound.y-h*.01,clamp(w/620,.75,1.2),getPlayer('higo'),'away',motion==='pitch'?'pitcher':'ready');
       player(home.x,home.y+h*.015,clamp(w/620,.72,1.15),{name:'捕手'},'away');
       // 走塁中はランナーをカメラ中央寄りに
-      if(mode==='runner'){
+      if(mode==='runner'||motion==='hit'){
         const rx=home.x+(first.x-home.x)*anim,ry=home.y+(first.y-home.y)*anim;
         player(rx,ry,1.35,team[1]||{name:'走者'},'home','run');
       }
@@ -2934,17 +2937,17 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       // 待機中もボールを表示し、投球・打球中は軌道に沿って動かす
       let bx=w*.5,by=h*(fieldMode?.605:.56),r=Math.max(5,w*.009),spin=performance.now()*.018,trail=[];
       if(motion==='pitch'){
-        bx=w*(.5+.025*Math.sin(anim*Math.PI*2));by=h*(.51+.39*anim);
-        r=Math.max(3,w*(.0035+anim*.014));
+        const q=clamp(anim,0,1);bx=w*(.5+.018*Math.sin(q*Math.PI*2));by=h*(.49+.40*q);
+        r=Math.max(5,w*(.007+q*.012));
         for(let k=5;k>=1;k--)trail.push({x:bx-w*.006*Math.sin(anim*Math.PI*2),y:by-k*h*.018,a:.12});
       }else if(motion==='hit'||motion==='fielding'){
         const flight=anim;
-        bx=w*(.5+.39*flight);by=h*(.57-.34*Math.sin(flight*Math.PI*.82)+.15*flight*flight);
-        r=Math.max(2,w*(.013-.009*flight));spin+=flight*30;
+        bx=w*(.5+.36*flight);by=h*(.57-.31*Math.sin(flight*Math.PI*.82)+.13*flight*flight);
+        r=Math.max(4,w*(.012-.006*flight));spin+=flight*30;
         for(let k=1;k<=6;k++){const q=Math.max(0,flight-k*.018);trail.push({x:w*(.5+.39*q),y:h*(.57-.34*Math.sin(q*Math.PI*.82)+.15*q*q),a:.16*(1-k/7)});}
         if(flight>.82){const bounce=Math.sin((flight-.82)*Math.PI*8)*h*.018*(1-flight);by+=Math.abs(bounce);}
       }else if(motion==='swing'){
-        bx=w*(.52+.025*Math.sin(anim*Math.PI));by=h*(.69-.025*Math.sin(anim*Math.PI));r=Math.max(5,w*.011);
+        const q=clamp(anim,0,1);bx=w*(.52+.035*Math.sin(q*Math.PI));by=h*(.69-.045*Math.sin(q*Math.PI));r=Math.max(5,w*.011);
       }
       // 軌道の残像
       trail.forEach(p=>{ctx.globalAlpha=p.a;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(p.x,p.y,r*.55,0,Math.PI*2);ctx.fill();});ctx.globalAlpha=1;
@@ -2970,14 +2973,21 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   function play(m,data={}){motion=m;motionData=data;motionStart=performance.now();draw();}
   const oldCamera=window.setMatchCameraMode;
   window.setMatchCameraMode=function(m,...args){setMode(m==='pitch'?'pitch':m==='defense'?'field':m==='runner'?'runner':m==='batter'?'batter':'field');return oldCamera?.call(this,m,...args);};
+  // 元の3D演出が即時終了しても、2D側は最低限の時間だけ独立して再生する
+  const visualDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
+  async function runVisual(nextMode,nextMotion,original){
+    const token=++visualToken;setMode(nextMode);play(nextMotion);
+    try{await Promise.all([Promise.resolve(original).catch(()=>{}),visualDelay(1450)]);}
+    finally{if(token===visualToken){motion='idle';if(nextMode==='swing')setMode('pitch');else setMode('field');}}
+  }
   const oldPitch=window.playPitchAnimation;
-  window.playPitchAnimation=async function(data){setMode('pitch');play('pitch',data);try{return await oldPitch?.call(this,data);}finally{motion='idle';draw();}};
+  window.playPitchAnimation=function(data){setMode('pitch');play('pitch',data);return runVisual('pitch','pitch',oldPitch?.call(this,data));};
   const oldSwing=window.playBatterSwing;
-  window.playBatterSwing=async function(...args){setMode('swing');play('swing');try{return await oldSwing?.apply(this,args);}finally{motion='idle';setMode('pitch');}};
+  window.playBatterSwing=function(...args){setMode('swing');play('swing');return runVisual('swing','swing',oldSwing?.apply(this,args));};
   const oldField=window.playFieldingAnimation;
-  window.playFieldingAnimation=async function(data){setMode('fielding');play('hit',data);try{return await oldField?.call(this,data);}finally{motion='idle';setMode('field');}};
+  window.playFieldingAnimation=function(data){setMode('fielding');play('hit',data);return runVisual('fielding','hit',oldField?.call(this,data));};
   const oldRun=window.playRunningAnimation;
-  window.playRunningAnimation=async function(data){setMode('runner');play('hit',data);try{return await oldRun?.call(this,data);}finally{motion='idle';setMode('field');}};
+  window.playRunningAnimation=function(data){setMode('runner');play('hit',data);return runVisual('runner','hit',oldRun?.call(this,data));};
   if(window.ResizeObserver)new ResizeObserver(resize).observe(stage);else window.addEventListener('resize',resize);
   document.addEventListener('visibilitychange',()=>{visible=!document.hidden;if(visible&&!raf)draw();});
   const style=document.createElement('style');
