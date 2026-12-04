@@ -1707,6 +1707,12 @@ renderAll();
       if((online.mode==='guest'||online.mode==='spectator')&&!data.state&&(data.status==='ready'||data.status==='waiting')){
         if(mg){stopAuto();mg=null;leaveMatchStageMode();byId('matchResult').classList.add('hidden');byId('matchStatus').textContent='ホストが試合を開始するまで待っています。';}
       }
+      if(data.tournamentRoom&&data.tournament?.stage==='finished'&&online.mode!=='host'){
+        const champion=data.participants?.[String(data.tournament.champion)];
+        byId('matchStatus').textContent='大会終了・優勝：'+(champion?.name||'優勝チーム');
+        byId('matchResultText').innerHTML='<h2>優勝！ '+escapeHtml(champion?.name||'優勝チーム')+'</h2>';
+        byId('matchResult').classList.remove('hidden');byId('matchShowResult').classList.add('hidden');
+      }
       if((online.mode==='guest'||online.mode==='spectator')&&data.state&&data.state.mg&&data.state.updatedAt>online.lastStateAt){
         online.lastStateAt=data.state.updatedAt;
         stopAuto();
@@ -1799,6 +1805,8 @@ renderAll();
       if(!data)throw new Error('そのルームコードは見つかりません。');
       if(data.tournamentRoom){
         if(data.hostUid===uid){activateOnline('host',code,ref,data,uid,0);onlineStatus('大会ホストとして再接続しました。');return;}
+        const existingIndex=Object.keys(data.participants||{}).find(k=>data.participants[k]?.uid===uid);
+        if(existingIndex!==undefined){activateOnline('guest',code,ref,data,uid,Number(existingIndex));onlineStatus('大会参加者として再接続しました。');return;}
         if(data.tournament?.stage!=='lobby')throw new Error('大会はすでに始まっています。');
         const tx=await ref.child('participants').transaction(current=>{
           const members=current||{},existing=Object.keys(members).find(k=>members[k]?.uid===uid);
@@ -1855,11 +1863,12 @@ renderAll();
     detachOnlineListener();
     try{
       if(old.roomRef&&old.mode==='host')await old.roomRef.remove();
+      else if(old.roomRef&&old.mode==='guest'&&old.roomData?.tournamentRoom&&old.roomData?.tournament?.stage==='lobby')await old.roomRef.child('participants/'+old.participantIndex).remove();
       else if(old.roomRef&&old.mode==='guest'&&old.roomData?.status!=='playing'){
         await old.roomRef.update({guestUid:null,guestName:null,guestTeam:null,status:'waiting'});
       }
     }catch(e){onlineStatus('退出処理でエラー：'+e.message,true);}
-    online={mode:'offline',code:null,roomRef:null,roomData:null,hostName:'',guestName:'',uid:null,lastStateAt:0};
+    online={mode:'offline',code:null,roomRef:null,roomData:null,hostName:'',guestName:'',uid:null,participantIndex:null,lastStateAt:0};
     if(mg&&mg.online){stopAuto();mg=null;leaveMatchStageMode();}
     onlineStatus('オンラインルームから退出しました。');
     updateOnlineControls();
