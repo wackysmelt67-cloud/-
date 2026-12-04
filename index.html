@@ -2895,6 +2895,11 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     ctx.fillStyle='#263f4b';ctx.fillRect(0,h*.36,w,h*.035);
     ctx.fillStyle='#e4e0ca';ctx.font='bold '+Math.max(9,w*.018)+'px sans-serif';ctx.textAlign='center';
     for(let i=0;i<7;i++){const xx=w*(.07+i*.145);ctx.fillStyle=['#d6d1b8','#e7e4d7','#d5d9d0'][i%3];ctx.fillRect(xx,h*.365,w*.11,h*.022);ctx.fillStyle='#294b53';ctx.fillText(['YOSEPH','BASEBALL','STADIUM'][i%3],xx+w*.055,h*.382);}
+    // 打球時はボール方向へ寄る追従カメラ。背景は残し、グラウンドと選手を一体で動かす
+    ctx.save();
+    if(motion==='hit'){
+      const z=1+.18*anim;ctx.translate(w*.5,h*.58);ctx.scale(z,z);ctx.translate(-w*.5-w*.13*anim,-h*.58+h*.015*anim);
+    }
     // ダイヤモンドを斜め奥行きで描画
     const home={x:w*.5,y:h*.88},mound={x:w*.5,y:h*.665},first={x:w*.665,y:h*.735},second={x:w*.5,y:h*.57},third={x:w*.335,y:h*.735};
     ctx.fillStyle='#b98254';ctx.beginPath();ctx.moveTo(home.x,home.y);ctx.lineTo(first.x,first.y);ctx.lineTo(second.x,second.y);ctx.lineTo(third.x,third.y);ctx.closePath();ctx.fill();
@@ -2960,6 +2965,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       ctx.save();ctx.translate(bx,by);ctx.rotate(spin);ctx.strokeStyle='#c74444';ctx.lineWidth=Math.max(1,r*.13);
       ctx.beginPath();ctx.arc(-r*.18,0,r*.68,-1.15,1.15);ctx.moveTo(r*.18,0);ctx.arc(r*.18,0,r*.68,Math.PI-.95,Math.PI+.95);ctx.stroke();ctx.restore();
     }
+    ctx.restore();
     // 画面下部のシーン表示はゲーム画面の邪魔をしない小さな字幕に
     if(mode!=='field'){
       rounded(12,h-43,Math.min(w-24,210),29,5,'rgba(8,20,31,.78)');
