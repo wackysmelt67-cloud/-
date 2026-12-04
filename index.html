@@ -514,6 +514,7 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 const PLAYER_DATA = [
   {
     id:'yoshida', name:'吉田', cost:60, role:'総合力最強・6球種エース',
+    trajectory:5, // 弾道
     description:'160km/hの速球と高い制球力に加え、6種類の変化球を使い分ける最強クラスの投手。',
     stats:{contact:100,power:100,eye:95,clutch:100,speed:80,defense:85,arm:90,pitchSpeed:160,control:95,breaking:4},
     pitchType:'6球種・万能型',
@@ -530,6 +531,7 @@ const PLAYER_DATA = [
   },
   {
     id:'higo', name:'肥後', cost:20, role:'速球特化・強打者',
+    trajectory:5, // 弾道
     description:'150km/hの速球を軸に、カットボールとシュートで打者を抑える速球特化型。',
     stats:{contact:80,power:87,eye:75,clutch:65,speed:65,defense:70,arm:73,pitchSpeed:150,control:75,breaking:2},
     pitchType:'速球特化',
@@ -538,6 +540,7 @@ const PLAYER_DATA = [
   },
   {
     id:'iwano', name:'岩野', cost:20, role:'長距離砲・多彩な変化球型',
+    trajectory:4, // 弾道
     description:'パワーを武器に長打を狙う。投手時は4種類の変化球を使い分ける。',
     stats:{contact:72,power:90,eye:65,clutch:65,speed:65,defense:68,arm:76,pitchSpeed:130,control:70,breaking:3},
     pitchType:'多彩な変化球型',
@@ -546,6 +549,7 @@ const PLAYER_DATA = [
   },
   {
     id:'kawamoto', name:'川本', cost:20, role:'バランス型・投手も可能',
+    trajectory:4, // 弾道
     description:'140km/hの速球とスライダー・フォークを組み合わせるバランス型。',
     stats:{contact:85,power:80,eye:76,clutch:70,speed:65,defense:72,arm:68,pitchSpeed:140,control:60,breaking:3},
     pitchType:'速球・変化球バランス型',
@@ -554,6 +558,7 @@ const PLAYER_DATA = [
   },
   {
     id:'otani', name:'大谷', cost:10, role:'守備・走力型',
+    trajectory:2, // 弾道
     description:'高い走力と守備範囲が持ち味。投手時は110km/hのストレートのみで、かなり打たれやすい。',
     stats:{contact:70,power:60,eye:65,clutch:60,speed:95,defense:95,arm:85,pitchSpeed:110,control:40,breaking:0},
     pitchType:'ストレートのみ',
@@ -562,6 +567,7 @@ const PLAYER_DATA = [
   },
   {
     id:'wakisaka', name:'脇坂', cost:10, role:'ミート・緩急型',
+    trajectory:2, // 弾道
     description:'球速差を活かし、チェンジアップなどで打者のタイミングを外す緩急型投手。',
     stats:{contact:90,power:65,eye:90,clutch:90,speed:65,defense:60,arm:55,pitchSpeed:120,control:60,breaking:4},
     pitchType:'緩急型',
@@ -570,6 +576,7 @@ const PLAYER_DATA = [
   },
   {
     id:'ogata', name:'尾形', cost:10, role:'覚醒・勝負強さ型',
+    trajectory:3, // 通常時の弾道
     description:'通常時はミート72・パワー72。投手時は多彩な握りを知るが、通常時は打たれやすい。覚醒すると投手能力も大きく上がる。',
     stats:{contact:72,power:72,eye:65,clutch:70,speed:65,defense:60,arm:60,pitchSpeed:120,control:50,breaking:2},
     pitchType:'多彩な変化球型',
@@ -582,6 +589,7 @@ const PLAYER_DATA = [
   },
   {
     id:'yamazoe', name:'山添', cost:0, role:'オールG',
+    trajectory:1, // 弾道
     description:'全能力G。コスト0の選手。',
     stats:{contact:5,power:5,eye:5,clutch:5,speed:5,defense:5,arm:5,pitchSpeed:90,control:5,breaking:5},
     grade:'G', confirmed:['all'], special:[]
@@ -1217,7 +1225,9 @@ renderAll();
     const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
     const pitchPenalty=pitchType==='fast'?4:pitchBreak*.1;
     const speedPenalty=(stat(pitcher,'pitchSpeed',120)-120)*.0015;
-    const contact=clamp(.52+(stat(batter,'contact')-50)*.003-(pitchBreak-50)*.0012+mode.contact*.004-coursePenalty*.002-pitchPenalty*.001-speedPenalty,.30,.88);
+    const breakQuality=clamp(pitchBreak/5,0,1)*100;
+    const gradePenalty=batter.grade==='G'?.14:0;
+    const contact=clamp(.60+(stat(batter,'contact')-50)*.004+(stat(batter,'eye')-50)*.001-(breakQuality-50)*.0012+mode.contact*.004-coursePenalty*.002-pitchPenalty*.001-speedPenalty-gradePenalty,.16,.90);
     return Math.round(zoneChance*swingChance*contact*.82*100);
   }
   function renderTouchDecisionControls(){
@@ -1361,18 +1371,25 @@ renderAll();
         const pitchBreak=pitchType==='fast'?0:Number(selectedPitch?.breaking??breaking);
         const pitchPenalty=pitchType==='fast'?4:pitchBreak*.1;
         const speedPenalty=(stat(pitcher,'pitchSpeed',120)-120)*.0015;
-        const contact=clamp(.52+(stat(batter,'contact')-50)*.003-(pitchBreak-50)*.0012+mode.contact*.004-coursePenalty*.002-pitchPenalty*.001-speedPenalty,.30,.88);
+        const breakQuality=clamp(pitchBreak/5,0,1)*100;
+        // Gランクは明確に打ちにくくし、通常選手はミート・選球眼の差を打球結果へ反映。
+        const gradePenalty=batter.grade==='G'?.14:0;
+        const contact=clamp(.60+(stat(batter,'contact')-50)*.004+(stat(batter,'eye')-50)*.001-(breakQuality-50)*.0012+mode.contact*.004-coursePenalty*.002-pitchPenalty*.001-speedPenalty-gradePenalty,.16,.90);
         const roll=Math.random();
         if(roll<contact*.82){
           const power=stat(batter,'power')+mode.power;
           const hitRoll=Math.random();let bases=1;
           // ゴロ性の打球はホームラン抽選から除外し、低い打球として転がす。
-          const grounderHit=hitRoll<.34;
-          const flyHitRoll=(hitRoll-.34)/.66;
-          const trajectory=bases===4?'homer':hitRoll<.66?'line':'fly';
-          const homeRunRate=clamp(.045+power*.0015,.06,.20);
-          const doubleRate=clamp(.15+power*.0012,.17,.30);
-          const tripleRate=.045;
+          const trajectoryLevel=clamp(Number(batter.trajectory??3),1,5);
+          // 弾道1はゴロ中心、弾道5はライナー・フライ中心。
+          const grounderRate=clamp(.68-(trajectoryLevel-1)*.14,.12,.68);
+          const grounderHit=hitRoll<grounderRate;
+          const flyHitRoll=(hitRoll-grounderRate)/(1-grounderRate);
+          const trajectory=bases===4?'homer':grounderHit?'grounder':flyHitRoll<.5?'line':'fly';
+          // 長打率はパワーに連動。オールGの長打・本塁打を抑える。
+          const homeRunRate=clamp(.005+power*.0016,.005,.17);
+          const doubleRate=clamp(.06+power*.0022,.06,.28);
+          const tripleRate=clamp(.025+stat(batter,'speed')*.0003,.025,.055);
           if(!grounderHit){
             if(flyHitRoll<homeRunRate)bases=4;
             else if(flyHitRoll<homeRunRate+doubleRate)bases=2;
