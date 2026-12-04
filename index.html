@@ -1556,7 +1556,7 @@ renderAll();
     if(tournamentState){
       const pending=tournamentState.pending;
       if(pending==='final'){
-        tournamentState.round='final';tournamentState.currentOpponentName=tournamentState.cpuSemi[0]===tournamentState.cpuSemi[3]?'CPU B':'CPU C';
+        tournamentState.round='final';tournamentState.currentOpponentName=tournamentState.cpuWinnerName;
         tournamentState.pending=null;mg=null;byId('matchStatus').textContent='決勝戦です。「試合開始」を押してください。';
         switchView('matchView');initGame();return;
       }
@@ -1572,7 +1572,6 @@ renderAll();
     const scoreA=1+Math.floor(Math.random()*8),scoreB=1+Math.floor(Math.random()*8);
     const winner=scoreA>=scoreB?cpuB:cpuC;
     tournamentState={round:'semi',currentOpponentName:cpuA,cpuSemi:[cpuB,scoreA,cpuC,scoreB],cpuWinnerName:winner,pending:null};
-    byId('matchInnings').value='5';
     switchView('matchView');initGame();
   }
   function renderOnlineDecisionControls(){
