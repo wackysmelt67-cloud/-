@@ -1691,8 +1691,11 @@ renderAll();
   byId('matchResume').addEventListener('click',startAuto);
   byId('matchDecisionResume').addEventListener('click',()=>{
     if(mg&&mg.importantPause&&online.mode==='offline'){
-      mg.pendingOfflineBatMode=byId('matchBatMode').value||'normal';
-      mg.pendingPitchCommand={pitchType:byId('matchPitchType').value,course:byId('matchPitchCourse').value};
+      if(mg.half===0){
+        mg.pendingOfflineBatMode=byId('matchBatMode').value||'normal';
+      }else{
+        mg.pendingPitchCommand={pitchType:byId('matchPitchType').value,course:byId('matchPitchCourse').value};
+      }
     }
     startAuto();
   });
