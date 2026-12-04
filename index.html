@@ -1234,7 +1234,19 @@ renderAll();
     if(batting){
       box.innerHTML='<div class="touch-group-title">攻撃指示をタッチして選択</div><div class="touch-grid">'+modeOptions.map(([v,l])=>card('mode',v,l,estimateFairContact(v,currentPitch,currentCourse),v===currentMode)).join('')+'</div><p class="touch-hint">表示値は現在の打者・投手・球種・コースをもとにした概算です。</p>';
     }else{
-      box.innerHTML='<div class="touch-group-title">球種を選択</div><div class="touch-grid">'+pitches.map(([v,l])=>card('pitch',v,l,estimateFairContact(currentMode,v,currentCourse),v===currentPitch)).join('')+'</div><div class="touch-group-title">投球コースを選択</div><div class="touch-grid">'+courses.map(([v,l])=>card('course',v,l,estimateFairContact(currentMode,currentPitch,v),v===currentCourse)).join('')+'</div><p class="touch-hint">表示値は相手打者に打球にされる概算確率です。実際の結果は打球判定などで変わります。</p>';
+      const pitcherOptions=mg.teams[0].map((slot,i)=>({value:String(i),name:player(slot.playerId)?.name||'選手',registered:slot.position==='P'}));
+      const pitcherSelect='<div class="touch-group-title">投手交代</div><select id="touchPitcherSelect" aria-label="投手交代" style="width:100%;padding:10px;border:1px solid #cbd5ce;border-radius:9px;background:#fff;margin:4px 0 10px">'+pitcherOptions.map(p=>'<option value="'+p.value+'" '+(Number(mg.pitcherIndex)===Number(p.value)?'selected':'')+'>'+(Number(p.value)+1)+'番 '+escapeHtml(p.name)+(p.registered?'（登録投手）':'')+'</option>').join('')+'</select>';
+      box.innerHTML+='';
+      box.innerHTML=pitcherSelect+'<div class="touch-group-title">球種を選択</div><div class="touch-grid">'+pitches.map(([v,l])=>card('pitch',v,l,estimateFairContact(currentMode,v,currentCourse),v===currentPitch)).join('')+'</div><div class="touch-group-title">投球コースを選択</div><div class="touch-grid">'+courses.map(([v,l])=>card('course',v,l,estimateFairContact(currentMode,currentPitch,v),v===currentCourse)).join('')+'</div><p class="touch-hint">投手を交代すると、選択できる球種もその投手の持ち球に切り替わります。表示値は相手打者に打球にされる概算確率です。</p>';
+      const pitcherSelectEl=byId('touchPitcherSelect');
+      if(pitcherSelectEl&&!pitcherSelectEl.dataset.bound){pitcherSelectEl.dataset.bound='1';pitcherSelectEl.addEventListener('change',()=>{
+        if(!mg?.paused||!mg.importantPause)return;
+        const next=Number(pitcherSelectEl.value);
+        if(!Number.isInteger(next)||!mg.teams[0][next])return;
+        mg.pitcherIndex=next;byId('matchPitcher').value=String(next);
+        addLog('投手交代：'+(currentPitcher()?.name||'新投手'));
+        renderPitcherAbility();renderTouchDecisionControls();render();
+      });}
     }
     if(!box.dataset.bound){box.dataset.bound='1';box.addEventListener('click',event=>{
       const button=event.target.closest('button[data-touch-kind]');if(!button||!mg?.paused)return;
