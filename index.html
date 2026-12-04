@@ -293,6 +293,18 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchView.match-playing.match-active #matchDecisionPanel p{font-size:.82rem;line-height:1.4}
 #matchView.match-playing.match-active .match-tactics-controls .field[data-role-hidden="true"]{display:none!important}
 .online-decision-grid [data-role-hidden="true"]{display:none!important}
+
+/* タッチ操作式の監督指示 */
+#matchDecisionTouch{display:grid;gap:9px;margin:10px 0 12px}
+#matchDecisionTouch .touch-group-title{font-size:.82rem;font-weight:900;color:#704400;margin:2px 0 5px}
+#matchDecisionTouch .touch-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+#matchDecisionTouch button{position:relative;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:3px;min-height:58px;padding:8px 10px;border:2px solid #c8c2b4;border-radius:11px;background:#fff;color:#203329;text-align:left;touch-action:manipulation;cursor:pointer}
+#matchDecisionTouch button.selected{border-color:#16834a;background:#e6f6eb;box-shadow:inset 0 0 0 1px #16834a}
+#matchDecisionTouch button strong{font-size:.88rem}
+#matchDecisionTouch button small{font-size:.72rem;color:#42584b;font-weight:800}
+#matchDecisionTouch .touch-hint{font-size:.7rem;color:#536357;margin:0}
+@media(max-width:600px){#matchDecisionTouch .touch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#matchDecisionTouch button{min-height:62px}}
+
 </style>
 </head>
 <body>
@@ -1176,6 +1188,45 @@ renderAll();
   }
   function hasScoringThreat(){return !!(mg&&(mg.bases[1]!==null&&mg.bases[1]!==undefined||mg.bases[2]!==null&&mg.bases[2]!==undefined));}
   function stopAuto(){if(autoTimer){clearInterval(autoTimer);autoTimer=null;}}
+  function estimateFairContact(modeKey,pitchType,course){
+    const side=mg.half,batter=currentBatter().p,pitcher=currentPitcher(),mode=modes[modeKey]||modes.normal;
+    const zoneChance=clamp(.52+stat(pitcher,'control')*.0034,.55,.88);
+    const swingChance=clamp(.52+stat(batter,'eye')*.002+mode.patience*.004,.28,.82);
+    const selected=(pitcher.pitchTypes||[]).find(t=>t.id===pitchType);
+    const breaking=stat(pitcher,'breaking');
+    const pitchBreak=pitchType==='fast'?0:Number(selected?.breaking??breaking);
+    const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
+    const pitchPenalty=pitchType==='fast'?4:pitchBreak*.1;
+    const speedPenalty=(stat(pitcher,'pitchSpeed',120)-120)*.0015;
+    const contact=clamp(.52+(stat(batter,'contact')-50)*.003-(pitchBreak-50)*.0012+mode.contact*.004-coursePenalty*.002-pitchPenalty*.001-speedPenalty,.30,.88);
+    return Math.round(zoneChance*swingChance*contact*.82*100);
+  }
+  function renderTouchDecisionControls(){
+    const panel=byId('matchDecisionPanel');if(!panel||!mg?.paused||!mg.importantPause||online.mode!=='offline')return;
+    let box=byId('matchDecisionTouch');
+    if(!box){box=document.createElement('div');box.id='matchDecisionTouch';byId('onlineDecisionControls').before(box);}
+    const batting=mg.half===0;
+    const modeOptions=[['normal','通常'],['contact','ミート重視'],['power','強振'],['patient','慎重'],['aggressive','積極']];
+    const pitchOptions=(currentPitcher().pitchTypes||[]).filter(t=>t.id).map(t=>[t.id,t.name||names[t.id]||t.id]);
+    const fallback=[['fast','ストレート'],['curve','カーブ'],['slider','スライダー'],['fork','フォーク']];
+    const pitches=pitchOptions.length?pitchOptions:fallback;
+    const courses=[['center','真ん中'],['high','高め'],['low','低め'],['inside','内角'],['outside','外角']];
+    const currentMode=byId('matchBatMode').value||'normal',currentPitch=byId('matchPitchType').value||'fast',currentCourse=byId('matchPitchCourse').value||'center';
+    const card=(kind,value,label,pct,selected)=>'<button type="button" data-touch-kind="'+kind+'" data-touch-value="'+value+'" class="'+(selected?'selected':'')+'"><strong>'+label+'</strong><small>打球になる確率：約'+pct+'%</small></button>';
+    if(batting){
+      box.innerHTML='<div class="touch-group-title">攻撃指示をタッチして選択</div><div class="touch-grid">'+modeOptions.map(([v,l])=>card('mode',v,l,estimateFairContact(v,currentPitch,currentCourse),v===currentMode)).join('')+'</div><p class="touch-hint">表示値は現在の打者・投手・球種・コースをもとにした概算です。</p>';
+    }else{
+      box.innerHTML='<div class="touch-group-title">球種を選択</div><div class="touch-grid">'+pitches.map(([v,l])=>card('pitch',v,l,estimateFairContact(currentMode,v,currentCourse),v===currentPitch)).join('')+'</div><div class="touch-group-title">投球コースを選択</div><div class="touch-grid">'+courses.map(([v,l])=>card('course',v,l,estimateFairContact(currentMode,currentPitch,v),v===currentCourse)).join('')+'</div><p class="touch-hint">表示値は相手打者に打球にされる概算確率です。実際の結果は打球判定などで変わります。</p>';
+    }
+    if(!box.dataset.bound){box.dataset.bound='1';box.addEventListener('click',event=>{
+      const button=event.target.closest('button[data-touch-kind]');if(!button||!mg?.paused)return;
+      const kind=button.dataset.touchKind,value=button.dataset.touchValue;
+      if(kind==='mode')byId('matchBatMode').value=value;
+      if(kind==='pitch')byId('matchPitchType').value=value;
+      if(kind==='course')byId('matchPitchCourse').value=value;
+      renderTouchDecisionControls();
+    });}
+  }
   function pauseForDecision(){
     if(!mg||mg.finished)return;
     stopAuto();mg.paused=true;mg.importantPause=true;
@@ -1192,7 +1243,7 @@ renderAll();
     byId('matchDecisionTitle').textContent=online.mode==='offline'?(mg.half===0?'チャンス！攻撃の指示':'ピンチ！守備の指示'):'オンライン対戦：両チームの指示';
     byId('matchDecisionText').textContent=`${mg.inning}回${mg.half===0?'表':'裏'}　${scoreText}\n${mg.outs}アウト　B${mg.balls}・S${mg.strikes}\n走者：${runnerText}\n打者：${batter?.name||'---'} ／ 投手：${pitcher?.name||'---'}`;
     byId('matchStatus').textContent='重要場面のため試合を一時停止中です。指示を選んで再開してください。';
-    byId('matchStatus').className='match-status warn';render();
+    byId('matchStatus').className='match-status warn';render();renderTouchDecisionControls();
   }
   function autoStep(){
     if(!mg||mg.finished||mg.paused||mg.animating)return;
@@ -1294,9 +1345,10 @@ renderAll();
             Promise.resolve(fieldingPromise).catch(error=>{console.warn('守備アニメーションをスキップ:',error);return '守備選手';}),
             Promise.resolve(runningPromise).catch(error=>{console.warn('走塁アニメーションをスキップ:',error);return null;})
           ]),
-          new Promise(resolve=>{animationTimer=setTimeout(()=>{console.warn('打球アニメーションがタイムアウトしました。試合進行を再開します。');resolve(['守備選手',null]);},6500);})
+          new Promise(resolve=>{animationTimer=setTimeout(()=>{console.warn('打球アニメーションがタイムアウトしました。試合進行を再開します。');resolve(['守備選手',null]);},8500);})
         ]);
         clearTimeout(animationTimer);
+        await new Promise(resolve=>setTimeout(resolve,650));
         const fielderName=animationResults?.[0]||'守備選手';
         window.setMatchCameraMode?.('pitch');
         // 無走者のゴロ性単打では、一塁送球が打者走者に間に合うかを走力・守備力・肩で判定。
@@ -2287,7 +2339,7 @@ renderAll();
       }
       return pts[pts.length-1].clone();
     };
-    const duration=3600,startTime=performance.now(),sideModels=runnerModels[half]||[];
+    const duration=4800,startTime=performance.now(),sideModels=runnerModels[half]||[];
     const batterTorso=batterModel.userData.fieldingTorso,batterArms=batterModel.userData.fieldingArms,batterLegs=batterModel.userData.runningLegs;
     const runPose={torso:batterTorso?.rotation.clone(),leftArm:batterArms?.left.rotation.clone(),rightArm:batterArms?.right.rotation.clone(),leftLeg:batterLegs?.left.rotation.clone(),rightLeg:batterLegs?.right.rotation.clone()};
     const batterSteps=bases===4?4:Math.max(1,Math.min(3,bases));
@@ -2348,8 +2400,8 @@ renderAll();
         offset=new THREE.Vector3(-38,15,24);
         target=new THREE.Vector3(0,1,15);
       }
-      camera.fov=62;
-      camera.position.copy(spot.clone().add(offset));
+      camera.fov=72;
+      camera.position.copy(spot.clone().add(offset.clone().multiplyScalar(1.18)));
       camera.lookAt(target);
     }else{
       matchCameraMode='home';
@@ -2493,9 +2545,9 @@ renderAll();
     }
     const ballMat=new THREE.MeshStandardMaterial({color:0xfff4a8,emissive:0xff8a00,emissiveIntensity:1.15,roughness:.32});
     const ball=new THREE.Mesh(new THREE.SphereGeometry(.32,18,14),ballMat);ball.castShadow=true;scene.add(ball);
-    const startBall=new THREE.Vector3(0,1.45,36),start=performance.now(),duration=isHomeRun?4200:3600;
+    const startBall=new THREE.Vector3(0,1.45,36),start=performance.now(),duration=isHomeRun?5200:4700;
     const travelDirection=destination.clone().sub(startBall).normalize();
-    const followOffset=travelDirection.clone().multiplyScalar(-18);followOffset.y=trajectory==='fly'?15:10;
+    const followOffset=travelDirection.clone().multiplyScalar(-24);followOffset.y=trajectory==='fly'?19:13;
     let hitTrailCurve=null,beyond=null,outCurve=null;
     if(kind==='hit'&&!isGroundBall){
       const flightDir=destination.clone().sub(startBall).normalize();beyond=destination.clone().add(flightDir.multiplyScalar(isHomeRun?58:9));
@@ -2582,7 +2634,7 @@ renderAll();
         }
         if(matchCameraMode==='defense'){
           const desiredCamera=ball.position.clone().add(followOffset);
-          camera.position.lerp(desiredCamera,.055);
+          camera.position.lerp(desiredCamera,.045);
           const cameraTarget=kind==='grounder'?ball.position.clone():ball.position.clone().add(travelDirection.clone().multiplyScalar(12));
           cameraTarget.y=Math.max(1.5,ball.position.y*.45+2);
           camera.lookAt(cameraTarget);
