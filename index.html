@@ -2813,7 +2813,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     const stride=running?gait*5:0;
     ctx.strokeStyle='#172235';ctx.lineWidth=7;ctx.beginPath();ctx.moveTo(-5,-7);ctx.lineTo(-8-stride,8);ctx.moveTo(5,-7);ctx.lineTo(8+stride,8);ctx.stroke();
     ctx.strokeStyle='#263b55';ctx.lineWidth=9;ctx.beginPath();ctx.moveTo(-8-stride,7);ctx.lineTo(-12-stride,12);ctx.moveTo(8+stride,7);ctx.lineTo(13+stride,12);ctx.stroke();
-    if(running){ctx.translate(0,Math.abs(gait)*1.5);}
+    if(running){ctx.translate(gait*1.8,Math.abs(gait)*2.8);}
     // ユニフォーム胴体：肩幅・裾に立体感
     ctx.fillStyle='rgba(0,0,0,.18)';ctx.beginPath();ctx.moveTo(-11,-37);ctx.lineTo(12,-37);ctx.lineTo(15,-8);ctx.lineTo(-14,-8);ctx.closePath();ctx.fill();
     ctx.fillStyle=jersey;ctx.strokeStyle='#182333';ctx.lineWidth=1.8;
@@ -2822,7 +2822,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // 襟と袖のライン
     ctx.strokeStyle=trim;ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(-5,-39);ctx.lineTo(0,-33);ctx.lineTo(5,-39);ctx.stroke();
     const pitching=pose==='pitcher';
-    const pitchPhase=(performance.now()-motionStart)/1250;const armSwing=pitching?Math.sin(pitchPhase*Math.PI*2)*13:(running?gait*5:0);
+    const pitchPhase=clamp((performance.now()-motionStart)/1450,0,1);const armSwing=pitching?Math.sin(pitchPhase*Math.PI*2)*19:(running?gait*7:0);
     ctx.strokeStyle=jersey;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(-9,-36);ctx.lineTo(-17-armSwing,-23+(pitching?Math.cos(pitchPhase*Math.PI*2)*5:0));ctx.moveTo(9,-36);ctx.lineTo(17+armSwing,-23-(pitching?Math.cos(pitchPhase*Math.PI*2)*5:0));ctx.stroke();
     ctx.strokeStyle='#253247';ctx.lineWidth=1.2;ctx.beginPath();ctx.moveTo(-9,-36);ctx.lineTo(-17-armSwing,-23);ctx.moveTo(9,-36);ctx.lineTo(17+armSwing,-23);ctx.stroke();
     // 打者のバット・構え
@@ -2898,8 +2898,10 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
     // 打球時はボール方向へ寄る追従カメラ。背景は残し、グラウンドと選手を一体で動かす
     ctx.save();
     if(motion==='hit'){
-      const z=1+.18*anim;ctx.translate(w*.5,h*.58);ctx.scale(z,z);ctx.translate(-w*.5-w*.13*anim,-h*.58+h*.015*anim);
+      const z=1+.22*anim;ctx.translate(w*.5,h*.58);ctx.scale(z,z);ctx.translate(-w*.5-w*.13*anim,-h*.58+h*.015*anim);
     }
+    // 球場・内野を少し拡大し、スマホ画面でも選手と塁が見やすい構図にする
+    ctx.translate(w*.5,h*.67);ctx.scale(1.18,1.18);ctx.translate(-w*.5,-h*.67);
     // ダイヤモンドを斜め奥行きで描画
     const home={x:w*.5,y:h*.88},mound={x:w*.5,y:h*.665},first={x:w*.665,y:h*.735},second={x:w*.5,y:h*.57},third={x:w*.335,y:h*.735};
     ctx.fillStyle='#b98254';ctx.beginPath();ctx.moveTo(home.x,home.y);ctx.lineTo(first.x,first.y);ctx.lineTo(second.x,second.y);ctx.lineTo(third.x,third.y);ctx.closePath();ctx.fill();
@@ -2932,7 +2934,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       const zoom=mode==='batter'||mode==='swing'?1.62:1.42;
       ctx.save();ctx.translate(w*.5,h*.7);ctx.scale(zoom,zoom);ctx.translate(-w*.5,-h*.7);
       // 投手は奥、打者は手前、捕手はさらに手前
-      player(w*.5,h*.49,1.55,getPlayer('higo'),'away');
+      player(w*.5,h*.49,1.55,getPlayer('higo'),'away',motion==='pitch'?'pitcher':'ready');
       player(w*.64,h*.79,1.72,team[0]||{name:'打者'},'home',mode==='swing'?'swing':'batter');
       player(w*.49,h*.91,1.35,{name:'捕手'},'away');
       ctx.restore();
@@ -2943,7 +2945,7 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
       let bx=w*.5,by=h*(fieldMode?.605:.56),r=Math.max(5,w*.009),spin=performance.now()*.018,trail=[];
       if(motion==='pitch'){
         const q=clamp(anim,0,1);bx=w*(.5+.018*Math.sin(q*Math.PI*2));by=h*(.49+.40*q);
-        r=Math.max(5,w*(.007+q*.012));
+        r=Math.max(7,w*(.009+q*.016));
         for(let k=5;k>=1;k--)trail.push({x:bx-w*.006*Math.sin(anim*Math.PI*2),y:by-k*h*.018,a:.12});
       }else if(motion==='hit'||motion==='fielding'){
         const flight=anim;
@@ -2978,7 +2980,12 @@ if ('serviceWorker' in navigator && location.protocol === 'https:') {
   function setMode(m){mode=m||'field';motion='idle';motionStart=performance.now();draw();}
   function play(m,data={}){motion=m;motionData=data;motionStart=performance.now();draw();}
   const oldCamera=window.setMatchCameraMode;
-  window.setMatchCameraMode=function(m,...args){setMode(m==='pitch'?'pitch':m==='defense'?'field':m==='runner'?'runner':m==='batter'?'batter':'field');return oldCamera?.call(this,m,...args);};
+  window.setMatchCameraMode=function(m,...args){
+    const next=m==='pitch'?'pitch':m==='defense'?'field':m==='runner'?'runner':m==='batter'?'batter':'field';
+    // 元の3D演出からカメラ変更が来ても、再生中の2Dモーションをリセットしない
+    if(motion==='idle')setMode(next);else{mode=next;draw();}
+    return oldCamera?.call(this,m,...args);
+  };
   // 元の3D演出が即時終了しても、2D側は最低限の時間だけ独立して再生する
   const visualDelay=ms=>new Promise(resolve=>setTimeout(resolve,ms));
   async function runVisual(nextMode,nextMotion,original){
