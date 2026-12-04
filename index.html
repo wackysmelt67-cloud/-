@@ -305,6 +305,12 @@ input,select{width:100%;padding:11px 12px;border:1px solid #cbd7cf;border-radius
 #matchDecisionTouch .touch-hint{font-size:.7rem;color:#536357;margin:0}
 @media(max-width:600px){#matchDecisionTouch .touch-grid{grid-template-columns:repeat(2,minmax(0,1fr))}#matchDecisionTouch button{min-height:62px}}
 
+
+#matchDecisionTouch button small{font-size:.78rem;font-weight:950;padding:3px 7px;border-radius:6px;display:inline-block}
+#matchDecisionTouch button small.pct-good{color:#075b2c;background:#c9f2d7}
+#matchDecisionTouch button small.pct-mid{color:#795000;background:#ffedb5}
+#matchDecisionTouch button small.pct-bad{color:#a21b25;background:#ffd8da}
+
 </style>
 </head>
 <body>
@@ -1212,7 +1218,7 @@ renderAll();
     const pitches=pitchOptions.length?pitchOptions:fallback;
     const courses=[['center','真ん中'],['high','高め'],['low','低め'],['inside','内角'],['outside','外角']];
     const currentMode=byId('matchBatMode').value||'normal',currentPitch=byId('matchPitchType').value||'fast',currentCourse=byId('matchPitchCourse').value||'center';
-    const card=(kind,value,label,pct,selected)=>'<button type="button" data-touch-kind="'+kind+'" data-touch-value="'+value+'" class="'+(selected?'selected':'')+'"><strong>'+label+'</strong><small>打球になる確率：約'+pct+'%</small></button>';
+    const card=(kind,value,label,pct,selected)=>{const good=batting?pct>=60:pct<=30,mid=batting?(pct>=40&&pct<60):(pct>30&&pct<=50);const tone=good?'pct-good':mid?'pct-mid':'pct-bad';return '<button type="button" data-touch-kind="'+kind+'" data-touch-value="'+value+'" class="'+(selected?'selected':'')+'"><strong>'+label+'</strong><small class="'+tone+'">打球になる確率：約'+pct+'%</small></button>';};
     if(batting){
       box.innerHTML='<div class="touch-group-title">攻撃指示をタッチして選択</div><div class="touch-grid">'+modeOptions.map(([v,l])=>card('mode',v,l,estimateFairContact(v,currentPitch,currentCourse),v===currentMode)).join('')+'</div><p class="touch-hint">表示値は現在の打者・投手・球種・コースをもとにした概算です。</p>';
     }else{
@@ -1259,187 +1265,206 @@ renderAll();
     byId('matchDecisionPanel').classList.add('hidden');render();
     autoTimer=setInterval(autoStep,AUTO_DELAY);
   }
+  async function waitForPlayAnimation(promise,timeoutMs=8500){
+    let timer;
+    try{
+      return await Promise.race([
+        Promise.resolve(promise).catch(error=>{console.warn('演出エラー。試合進行を継続します:',error);return null;}),
+        new Promise(resolve=>{timer=setTimeout(()=>{console.warn('演出が長時間停止したため試合進行を継続します。');resolve(null);},timeoutMs);})
+      ]);
+    }finally{if(timer)clearTimeout(timer);}
+  }
   async function pitch(){
     if(!mg||mg.finished||mg.paused||mg.animating)return;
     mg.animating=true;
-    const side=mg.half,{idx:batterIdx,p:batter}=currentBatter(side),pitcher=currentPitcher();
-    const allModes=Object.keys(modes);
-    const randomMode=()=>modes[allModes[Math.floor(Math.random()*allModes.length)]];
-    const availablePitchTypes=(pitcher.pitchTypes||[]).map(t=>t.id).filter(Boolean);
-    const pitchTypePool=availablePitchTypes.length?availablePitchTypes:['fast','curve','slider','fork'];
-    const randomPitchType=()=>pitchTypePool[Math.floor(Math.random()*pitchTypePool.length)];
-    const coursePool=['center','high','low','inside','outside'];
-    const activeCommands=mg.activeDecisionCommands&&mg.activeDecisionId===mg.decisionId?mg.activeDecisionCommands:null;
-    const batterRole=side===0?'host':'guest',pitcherRole=side===0?'guest':'host';
-    const batterCommand=activeCommands?.[batterRole],pitcherCommand=activeCommands?.[pitcherRole];
-    const mode=online.mode==='host'
-      ?(batterCommand?.batMode&&batterCommand.batMode!=='random'?(modes[batterCommand.batMode]||randomMode()):randomMode())
-      :(modes[byId('matchBatMode').value]||modes.normal);
+    try{
+      const side=mg.half,{idx:batterIdx,p:batter}=currentBatter(side),pitcher=currentPitcher();
+      const allModes=Object.keys(modes);
+      const randomMode=()=>modes[allModes[Math.floor(Math.random()*allModes.length)]];
+      const availablePitchTypes=(pitcher.pitchTypes||[]).map(t=>t.id).filter(Boolean);
+      const pitchTypePool=availablePitchTypes.length?availablePitchTypes:['fast','curve','slider','fork'];
+      const randomPitchType=()=>pitchTypePool[Math.floor(Math.random()*pitchTypePool.length)];
+      const coursePool=['center','high','low','inside','outside'];
+      const activeCommands=mg.activeDecisionCommands&&mg.activeDecisionId===mg.decisionId?mg.activeDecisionCommands:null;
+      const batterRole=side===0?'host':'guest',pitcherRole=side===0?'guest':'host';
+      const batterCommand=activeCommands?.[batterRole],pitcherCommand=activeCommands?.[pitcherRole];
+      const mode=online.mode==='host'
+        ?(batterCommand?.batMode&&batterCommand.batMode!=='random'?(modes[batterCommand.batMode]||randomMode()):randomMode())
+        :(modes[byId('matchBatMode').value]||modes.normal);
+      const pendingOfflinePitch=online.mode==='offline'?mg.pendingPitchCommand:null;
     const pitchType=online.mode==='host'
       ?(pitcherCommand?.pitchType&&pitcherCommand.pitchType!=='random'?pitcherCommand.pitchType:randomPitchType())
-      :byId('matchPitchType').value;
+      :(pendingOfflinePitch?.pitchType||randomPitchType());
     const course=online.mode==='host'
       ?(pitcherCommand?.course&&pitcherCommand.course!=='random'?pitcherCommand.course:coursePool[Math.floor(Math.random()*coursePool.length)])
-      :byId('matchPitchCourse').value;
+      :(pendingOfflinePitch?.course||coursePool[Math.floor(Math.random()*coursePool.length)]);
+    if(pendingOfflinePitch)mg.pendingPitchCommand=null;
     const selectedPitch=(pitcher.pitchTypes||[]).find(t=>t.id===pitchType);
-    const pitchNames={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク'};
-    const pitchName=pitchType==='fast'?'ストレート':(selectedPitch?.name||pitchNames[pitchType]||'変化球');
-    const speedOffset={fast:0,curve:-12,slider:-7,fork:-10,sweeper:-7,shoot:-4,cut:-5,changeup:-16}[pitchType]??-6;
-    const actualSpeed=Math.max(80,Math.round(stat(pitcher,'pitchSpeed',120)+speedOffset+(Math.random()*3-1)));
-    mg.lastPitch={pitcherName:pitcher.name,pitchName,speed:actualSpeed};
-    mg.currentPitchType=pitchType;mg.currentPitchCourse=course;mg.currentBatMode=mode.label?Object.keys(modes).find(k=>modes[k]===mode):'normal';
-    // 3D演出：投球と同時に直近の球種・球速を表示する。
-    renderPitcherAbility();
-    publishOnlineAnimation('pitch',{course,pitchType,half:side});
-    await (window.playPitchAnimation?.({course,pitchType})||Promise.resolve());
-    if(!mg||mg.finished)return;
-    const pitchSide=1-side;
-    mg.stats[pitchSide][Math.max(0,mg.half===0?(mg.teams[1].findIndex(s=>s.position==='P')<0?0:mg.teams[1].findIndex(s=>s.position==='P')):mg.pitcherIndex)].pitches++;
-    const control=stat(pitcher,'control'),breaking=stat(pitcher,'breaking');
-    const zoneChance=clamp(.52+control*.0034, .55,.88);const inZone=Math.random()<zoneChance;
-    const swingChance=clamp(.52+stat(batter,'eye')*.002+mode.patience*.004,.28,.82);
-    const swings=Math.random()<swingChance;
-    if(swings){publishOnlineAnimation('swing',{half:side});await (window.playBatterSwing?.()||Promise.resolve());}
-    if(!inZone&&!swings){mg.balls++;showPlayCall('ボール！');addLog('ボール。');}
-    else if(inZone&&!swings){mg.strikes++;showPlayCall('ストライク！');addLog(`${batter.name}：ストライク。`);await new Promise(resolve=>setTimeout(resolve,1100));}
-    else if(!inZone&&swings){mg.strikes++;showPlayCall('空振り！');addLog('ボール球に手を出した！');}
-    else{
-      const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
-      const selectedPitch=(pitcher.pitchTypes||[]).find(t=>t.id===pitchType);
-      const pitchBreak=pitchType==='fast'?0:Number(selectedPitch?.breaking??breaking);
-      const pitchPenalty=pitchType==='fast'?4:pitchBreak*.1;
-      const speedPenalty=(stat(pitcher,'pitchSpeed',120)-120)*.0015;
-      const contact=clamp(.52+(stat(batter,'contact')-50)*.003-(pitchBreak-50)*.0012+mode.contact*.004-coursePenalty*.002-pitchPenalty*.001-speedPenalty,.30,.88);
-      const roll=Math.random();
-      if(roll<contact*.82){
-        const power=stat(batter,'power')+mode.power;
-        const hitRoll=Math.random();let bases=1;
-        // ゴロ性の打球はホームラン抽選から除外し、低い打球として転がす。
-        const grounderHit=hitRoll<.34;
-        const flyHitRoll=(hitRoll-.34)/.66;
-        const trajectory=bases===4?'homer':hitRoll<.66?'line':'fly';
-        const homeRunRate=clamp(.045+power*.0015,.06,.20);
-        const doubleRate=clamp(.15+power*.0012,.17,.30);
-        const tripleRate=.045;
-        if(!grounderHit){
-          if(flyHitRoll<homeRunRate)bases=4;
-          else if(flyHitRoll<homeRunRate+doubleRate)bases=2;
-          else if(flyHitRoll<homeRunRate+doubleRate+tripleRate)bases=3;
-        }
-        playBatContactSound(grounderHit?'grounder':bases===4?'homer':bases===2||bases===3?'line':'fly');
-        const fieldingError=bases===1&&Math.random()<.06;
-        mg.stats[side][batterIdx].ab++;
-        const oldBases=mg.bases.slice();
-        const direction=Math.floor(Math.random()*6);
-        const fieldingKind=grounderHit?'grounder':'hit';
-        const fieldingOutcome=grounderHit?(fieldingError?'safe':'race'):undefined;
-        publishOnlineAnimation('fielding',{bases,half:side,kind:fieldingKind,direction,trajectory,outcome:fieldingOutcome});
-        publishOnlineAnimation('running',{half:side,bases,oldBases});
-        // 打球と同時に走者をスタート。守備と走塁を並行して見せ、送球が終わってから結果を確定する。
-        const fieldingPromise=window.playFieldingAnimation?.({bases,half:side,kind:fieldingKind,direction,trajectory,outcome:fieldingOutcome})||Promise.resolve('守備選手');
-        const runningPromise=window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve();
-        // アニメーション内で例外などが起きても試合進行が永久停止しないよう、両方の完了を監視して上限時間を設ける。
-        let animationTimer;
-        const animationResults=await Promise.race([
-          Promise.all([
-            Promise.resolve(fieldingPromise).catch(error=>{console.warn('守備アニメーションをスキップ:',error);return '守備選手';}),
-            Promise.resolve(runningPromise).catch(error=>{console.warn('走塁アニメーションをスキップ:',error);return null;})
-          ]),
-          new Promise(resolve=>{animationTimer=setTimeout(()=>{console.warn('打球アニメーションがタイムアウトしました。試合進行を再開します。');resolve(['守備選手',null]);},8500);})
-        ]);
-        clearTimeout(animationTimer);
-        await new Promise(resolve=>setTimeout(resolve,650));
-        const fielderName=animationResults?.[0]||'守備選手';
-        window.setMatchCameraMode?.('pitch');
-        // 無走者のゴロ性単打では、一塁送球が打者走者に間に合うかを走力・守備力・肩で判定。
-        const defenseRoster=mg.teams[side===0?1:0]||[];
-        const defenseAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(player(slot.playerId),'defense'),0)/defenseRoster.length:50;
-        const armAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(player(slot.playerId),'arm'),0)/defenseRoster.length:50;
-        const emptyBases=oldBases.every(r=>r===null||r===undefined);
-        const throwOut=grounderHit&&bases===1&&emptyBases&&!fieldingError&&Math.random()<clamp(.18+(defenseAverage-50)*.002+(armAverage-50)*.002-(stat(batter,'speed')-50)*.003,.05,.38);
-        let runs=0,resultLabel='';
-        if(throwOut){
-          mg.outs++;mg.stats[side][batterIdx].outs++;
-          resultLabel='一塁送球アウト！';
-          showPlayCall(resultLabel);
-          addLog(batter.name+'：ゴロ。一塁へ送球、間に合ってアウト！');
-        }else{
-          runs=advanceHit(bases,side,batterIdx);
-          if(!fieldingError){mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;}
-          const hitName=['','ヒット','ツーベース','スリーベース','ホームラン'][bases];
-          const basesLoaded=oldBases.every(r=>r!==null&&r!==undefined);
-          const leadoff=batterIdx===mg.inningStartBatIndex[side]&&mg.outs===0&&emptyBases;
-          if(fieldingError){resultLabel=(fielderName||'守備選手')+'のエラー！';showPlayCall(resultLabel,'fine-play');}
-          else if(bases===4){
-            resultLabel=basesLoaded?'満塁ホームラン！':leadoff?'先頭打者ホームラン！':runs>=3?'3ランホームラン！':runs===2?'2ランホームラン！':'ホームラン！';
-            showPlayCall(resultLabel+' '+batter.name,'home-run');
-          }else if(runs>=2){
-            resultLabel=runs===2?'タイムリーツーラン！':runs===3?'タイムリースリーラン！':runs+'点タイムリー！';
-            showPlayCall(resultLabel+' '+hitName+'！');
-          }else if(runs===1){
-            resultLabel='タイムリー'+hitName+'！';
-            showPlayCall(resultLabel);
-          }else{
-            resultLabel=hitName+'！';
-            showPlayCall(resultLabel);
+      const pitchNames={fast:'ストレート',curve:'カーブ',slider:'スライダー',fork:'フォーク'};
+      const pitchName=pitchType==='fast'?'ストレート':(selectedPitch?.name||pitchNames[pitchType]||'変化球');
+      const speedOffset={fast:0,curve:-12,slider:-7,fork:-10,sweeper:-7,shoot:-4,cut:-5,changeup:-16}[pitchType]??-6;
+      const actualSpeed=Math.max(80,Math.round(stat(pitcher,'pitchSpeed',120)+speedOffset+(Math.random()*3-1)));
+      mg.lastPitch={pitcherName:pitcher.name,pitchName,speed:actualSpeed};
+      mg.currentPitchType=pitchType;mg.currentPitchCourse=course;mg.currentBatMode=mode.label?Object.keys(modes).find(k=>modes[k]===mode):'normal';
+      // 3D演出：投球と同時に直近の球種・球速を表示する。
+      renderPitcherAbility();
+      publishOnlineAnimation('pitch',{course,pitchType,half:side});
+      await waitForPlayAnimation(window.playPitchAnimation?.({course,pitchType})||Promise.resolve());
+      if(!mg||mg.finished)return;
+      const pitchSide=1-side;
+      mg.stats[pitchSide][Math.max(0,mg.half===0?(mg.teams[1].findIndex(s=>s.position==='P')<0?0:mg.teams[1].findIndex(s=>s.position==='P')):mg.pitcherIndex)].pitches++;
+      const control=stat(pitcher,'control'),breaking=stat(pitcher,'breaking');
+      const zoneChance=clamp(.52+control*.0034, .55,.88);const inZone=Math.random()<zoneChance;
+      const swingChance=clamp(.52+stat(batter,'eye')*.002+mode.patience*.004,.28,.82);
+      const swings=Math.random()<swingChance;
+      if(swings){publishOnlineAnimation('swing',{half:side});await (window.playBatterSwing?.()||Promise.resolve());}
+      if(!inZone&&!swings){mg.balls++;showPlayCall('ボール！');addLog('ボール。');}
+      else if(inZone&&!swings){mg.strikes++;showPlayCall('ストライク！');addLog(`${batter.name}：ストライク。`);await new Promise(resolve=>setTimeout(resolve,1100));}
+      else if(!inZone&&swings){mg.strikes++;showPlayCall('空振り！');addLog('ボール球に手を出した！');}
+      else{
+        const coursePenalty={center:-3,high:2,low:3,inside:2,outside:2}[course]||0;
+        const selectedPitch=(pitcher.pitchTypes||[]).find(t=>t.id===pitchType);
+        const pitchBreak=pitchType==='fast'?0:Number(selectedPitch?.breaking??breaking);
+        const pitchPenalty=pitchType==='fast'?4:pitchBreak*.1;
+        const speedPenalty=(stat(pitcher,'pitchSpeed',120)-120)*.0015;
+        const contact=clamp(.52+(stat(batter,'contact')-50)*.003-(pitchBreak-50)*.0012+mode.contact*.004-coursePenalty*.002-pitchPenalty*.001-speedPenalty,.30,.88);
+        const roll=Math.random();
+        if(roll<contact*.82){
+          const power=stat(batter,'power')+mode.power;
+          const hitRoll=Math.random();let bases=1;
+          // ゴロ性の打球はホームラン抽選から除外し、低い打球として転がす。
+          const grounderHit=hitRoll<.34;
+          const flyHitRoll=(hitRoll-.34)/.66;
+          const trajectory=bases===4?'homer':hitRoll<.66?'line':'fly';
+          const homeRunRate=clamp(.045+power*.0015,.06,.20);
+          const doubleRate=clamp(.15+power*.0012,.17,.30);
+          const tripleRate=.045;
+          if(!grounderHit){
+            if(flyHitRoll<homeRunRate)bases=4;
+            else if(flyHitRoll<homeRunRate+doubleRate)bases=2;
+            else if(flyHitRoll<homeRunRate+doubleRate+tripleRate)bases=3;
           }
-          addLog(batter.name+'：'+resultLabel+(runs?'（'+runs+'点）':''));
-        }
-        // 走塁中は塁を確定させない。結果が出たあとで塁上の選手位置を同期。
-        window.syncMatchScene?.(side,mg.bases);
-        nextBatter(side);finishAtBat();
-      }else if(roll<contact*.82+.12){
-        mg.strikes=Math.min(2,mg.strikes+1);showPlayCall('ファウル！');addLog('ファウル。');
-      }else{
-        const grounder=Math.random()<.52,direction=Math.floor(Math.random()*6),fine=Math.random()<.22;
-        const trajectory=grounder?'grounder':Math.random()<.58?'line':'fly';
-        const fieldingTeam=mg.teams[side===0?1:0]||[];
-        const averageDefense=fieldingTeam.length?fieldingTeam.reduce((sum,slot)=>sum+stat(player(slot.playerId),'defense'),0)/fieldingTeam.length:50;
-        const outChance=clamp(.78+(averageDefense-50)*.003-(stat(batter,'speed')-50)*.004,.55,.94);
-        const grounderOut=Math.random()<outChance,kind=grounder?'grounder':'out';
-        const catchFailed=!grounder&&!fine&&Math.random()<clamp((1-outChance)*.45,.025,.12);
-        const fieldOutcome=grounder?(grounderOut?'out':'safe'):(catchFailed?'error':'out');
-        playBatContactSound(trajectory==='grounder'?'grounder':trajectory==='line'?'line':'fly');
-        publishOnlineAnimation('fielding',{bases:1,half:side,kind,direction,trajectory,outcome:fieldOutcome});
-        const fielderName=await (window.playFieldingAnimation?.({bases:1,half:side,kind,direction,trajectory,outcome:fieldOutcome})||Promise.resolve('守備選手'));
-        mg.stats[side][batterIdx].ab++;
-        if(grounder){
-          if(grounderOut){
-            showPlayCall(mg.bases[0]!==null&&mg.bases[0]!==undefined&&mg.outs<2?'ゴロ！併殺のチャンス！':'ゴロ！一塁送球、アウト！');
-            const completedDoublePlay=makeGroundOut(side,batterIdx,batter.name,fielderName);
-            if(completedDoublePlay){
-              publishOnlineAnimation('doubleplay',{half:side});
-              await (window.playDoublePlayTransferAnimation?.({half:side})||Promise.resolve());
+          playBatContactSound(grounderHit?'grounder':bases===4?'homer':bases===2||bases===3?'line':'fly');
+          const fieldingError=bases===1&&Math.random()<.06;
+          mg.stats[side][batterIdx].ab++;
+          const oldBases=mg.bases.slice();
+          const direction=Math.floor(Math.random()*6);
+          const fieldingKind=grounderHit?'grounder':'hit';
+          const fieldingOutcome=grounderHit?(fieldingError?'safe':'race'):undefined;
+          publishOnlineAnimation('fielding',{bases,half:side,kind:fieldingKind,direction,trajectory,outcome:fieldingOutcome});
+          publishOnlineAnimation('running',{half:side,bases,oldBases});
+          // 打球と同時に走者をスタート。守備と走塁を並行して見せ、送球が終わってから結果を確定する。
+          const fieldingPromise=window.playFieldingAnimation?.({bases,half:side,kind:fieldingKind,direction,trajectory,outcome:fieldingOutcome})||Promise.resolve('守備選手');
+          const runningPromise=window.playRunningAnimation?.({half:side,bases,oldBases})||Promise.resolve();
+          // アニメーション内で例外などが起きても試合進行が永久停止しないよう、両方の完了を監視して上限時間を設ける。
+          let animationTimer;
+          const animationResults=await Promise.race([
+            Promise.all([
+              Promise.resolve(fieldingPromise).catch(error=>{console.warn('守備アニメーションをスキップ:',error);return '守備選手';}),
+              Promise.resolve(runningPromise).catch(error=>{console.warn('走塁アニメーションをスキップ:',error);return null;})
+            ]),
+            new Promise(resolve=>{animationTimer=setTimeout(()=>{console.warn('打球アニメーションがタイムアウトしました。試合進行を再開します。');resolve(['守備選手',null]);},8500);})
+          ]);
+          clearTimeout(animationTimer);
+          await new Promise(resolve=>setTimeout(resolve,650));
+          const fielderName=animationResults?.[0]||'守備選手';
+          window.setMatchCameraMode?.('pitch');
+          // 無走者のゴロ性単打では、一塁送球が打者走者に間に合うかを走力・守備力・肩で判定。
+          const defenseRoster=mg.teams[side===0?1:0]||[];
+          const defenseAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(player(slot.playerId),'defense'),0)/defenseRoster.length:50;
+          const armAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(player(slot.playerId),'arm'),0)/defenseRoster.length:50;
+          const emptyBases=oldBases.every(r=>r===null||r===undefined);
+          const throwOut=grounderHit&&bases===1&&emptyBases&&!fieldingError&&Math.random()<clamp(.18+(defenseAverage-50)*.002+(armAverage-50)*.002-(stat(batter,'speed')-50)*.003,.05,.38);
+          let runs=0,resultLabel='';
+          if(throwOut){
+            mg.outs++;mg.stats[side][batterIdx].outs++;
+            resultLabel='一塁送球アウト！';
+            showPlayCall(resultLabel);
+            addLog(batter.name+'：ゴロ。一塁へ送球、間に合ってアウト！');
+          }else{
+            runs=advanceHit(bases,side,batterIdx);
+            if(!fieldingError){mg.stats[side][batterIdx].h++;if(bases===4)mg.stats[side][batterIdx].hr++;}
+            const hitName=['','ヒット','ツーベース','スリーベース','ホームラン'][bases];
+            const basesLoaded=oldBases.every(r=>r!==null&&r!==undefined);
+            const leadoff=batterIdx===mg.inningStartBatIndex[side]&&mg.outs===0&&emptyBases;
+            if(fieldingError){resultLabel=(fielderName||'守備選手')+'のエラー！';showPlayCall(resultLabel,'fine-play');}
+            else if(bases===4){
+              resultLabel=basesLoaded?'満塁ホームラン！':leadoff?'先頭打者ホームラン！':runs>=3?'3ランホームラン！':runs===2?'2ランホームラン！':'ホームラン！';
+              showPlayCall(resultLabel+' '+batter.name,'home-run');
+            }else if(runs>=2){
+              resultLabel=runs===2?'タイムリーツーラン！':runs===3?'タイムリースリーラン！':runs+'点タイムリー！';
+              showPlayCall(resultLabel+' '+hitName+'！');
+            }else if(runs===1){
+              resultLabel='タイムリー'+hitName+'！';
+              showPlayCall(resultLabel);
+            }else{
+              resultLabel=hitName+'！';
+              showPlayCall(resultLabel);
             }
-          }else{
-            const oldBases=mg.bases.slice(),runs=advanceHit(1,side,batterIdx);
-            mg.stats[side][batterIdx].h++;
-            showPlayCall('内野安打！');
-            publishOnlineAnimation('running',{half:side,bases:1,oldBases});
-            await (window.playRunningAnimation?.({half:side,bases:1,oldBases})||Promise.resolve());
-            addLog(batter.name+'：内野安打'+(runs?'（'+runs+'点）':'')+'。');
-            nextBatter(side);finishAtBat();
+            addLog(batter.name+'：'+resultLabel+(runs?'（'+runs+'点）':''));
           }
-        }else if(catchFailed){
-          const oldBases=mg.bases.slice(),runs=advanceHit(1,side,batterIdx);
-          showPlayCall((fielderName||'守備選手')+'のエラー！出塁','fine-play');
-          publishOnlineAnimation('running',{half:side,bases:1,oldBases});
-          await (window.playRunningAnimation?.({half:side,bases:1,oldBases})||Promise.resolve());
-          addLog((fielderName||'守備選手')+'が打球を落球してエラー！ '+batter.name+'が出塁'+(runs?'（'+runs+'点）':'')+'。');
+          // 走塁中は塁を確定させない。結果が出たあとで塁上の選手位置を同期。
+          window.syncMatchScene?.(side,mg.bases);
           nextBatter(side);finishAtBat();
+        }else if(roll<contact*.82+.12){
+          mg.strikes=Math.min(2,mg.strikes+1);showPlayCall('ファウル！');addLog('ファウル。');
         }else{
-          if(trajectory==='fly')advanceOnFlyOut(side);
-          showPlayCall(fine?'ファインプレー！ '+(fielderName||'守備選手'):'アウト！',fine?'fine-play':'');
-          makeOut(side,batterIdx,batter.name+'：打ち取られた！'+(fine?'（'+(fielderName||'守備選手')+'のファインプレー）':''));
+          const grounder=Math.random()<.52,direction=Math.floor(Math.random()*6),fine=Math.random()<.22;
+          const trajectory=grounder?'grounder':Math.random()<.58?'line':'fly';
+          const fieldingTeam=mg.teams[side===0?1:0]||[];
+          const averageDefense=fieldingTeam.length?fieldingTeam.reduce((sum,slot)=>sum+stat(player(slot.playerId),'defense'),0)/fieldingTeam.length:50;
+          const outChance=clamp(.78+(averageDefense-50)*.003-(stat(batter,'speed')-50)*.004,.55,.94);
+          const grounderOut=Math.random()<outChance,kind=grounder?'grounder':'out';
+          const catchFailed=!grounder&&!fine&&Math.random()<clamp((1-outChance)*.45,.025,.12);
+          const fieldOutcome=grounder?(grounderOut?'out':'safe'):(catchFailed?'error':'out');
+          playBatContactSound(trajectory==='grounder'?'grounder':trajectory==='line'?'line':'fly');
+          publishOnlineAnimation('fielding',{bases:1,half:side,kind,direction,trajectory,outcome:fieldOutcome});
+          const fielderName=await waitForPlayAnimation(window.playFieldingAnimation?.({bases:1,half:side,kind,direction,trajectory,outcome:fieldOutcome})||Promise.resolve('守備選手'));
+          mg.stats[side][batterIdx].ab++;
+          if(grounder){
+            if(grounderOut){
+              showPlayCall(mg.bases[0]!==null&&mg.bases[0]!==undefined&&mg.outs<2?'ゴロ！併殺のチャンス！':'ゴロ！一塁送球、アウト！');
+              const completedDoublePlay=makeGroundOut(side,batterIdx,batter.name,fielderName);
+              if(completedDoublePlay){
+                publishOnlineAnimation('doubleplay',{half:side});
+                await (window.playDoublePlayTransferAnimation?.({half:side})||Promise.resolve());
+              }
+            }else{
+              const oldBases=mg.bases.slice(),runs=advanceHit(1,side,batterIdx);
+              mg.stats[side][batterIdx].h++;
+              showPlayCall('内野安打！');
+              publishOnlineAnimation('running',{half:side,bases:1,oldBases});
+              await waitForPlayAnimation(window.playRunningAnimation?.({half:side,bases:1,oldBases})||Promise.resolve());
+              addLog(batter.name+'：内野安打'+(runs?'（'+runs+'点）':'')+'。');
+              nextBatter(side);finishAtBat();
+            }
+          }else if(catchFailed){
+            const oldBases=mg.bases.slice(),runs=advanceHit(1,side,batterIdx);
+            showPlayCall((fielderName||'守備選手')+'のエラー！出塁','fine-play');
+            publishOnlineAnimation('running',{half:side,bases:1,oldBases});
+            await waitForPlayAnimation(window.playRunningAnimation?.({half:side,bases:1,oldBases})||Promise.resolve());
+            addLog((fielderName||'守備選手')+'が打球を落球してエラー！ '+batter.name+'が出塁'+(runs?'（'+runs+'点）':'')+'。');
+            nextBatter(side);finishAtBat();
+          }else{
+            if(trajectory==='fly')advanceOnFlyOut(side);
+            showPlayCall(fine?'ファインプレー！ '+(fielderName||'守備選手'):'アウト！',fine?'fine-play':'');
+            makeOut(side,batterIdx,batter.name+'：打ち取られた！'+(fine?'（'+(fielderName||'守備選手')+'のファインプレー）':''));
+          }
         }
       }
+      if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;showPlayCall('三振！');makeOut(side,batterIdx,`${batter.name}：三振！`);}
+      else if(mg.balls>=4){showPlayCall('フォアボール！');walkBatter(side,batterIdx);nextBatter(side);}
+      // サヨナラ条件は安打・押し出しの直後にも確認し、3アウトまで続けない。
+      checkWalkOff();
+  
+    }catch(error){
+      console.error('試合進行中のエラー:',error);
+      addLog('演出または試合処理でエラーが発生しました。試合を続行します。');
+      showPlayCall('プレーを続行します');
+    }finally{
+      if(mg){mg.animating=false;render();}
+      if(matchCameraMode==='defense')window.setMatchCameraMode?.('pitch');
     }
-    if(mg.strikes>=3){mg.stats[side][batterIdx].ab++;showPlayCall('三振！');makeOut(side,batterIdx,`${batter.name}：三振！`);}
-    else if(mg.balls>=4){showPlayCall('フォアボール！');walkBatter(side,batterIdx);nextBatter(side);}
-    // サヨナラ条件は安打・押し出しの直後にも確認し、3アウトまで続けない。
-    checkWalkOff();
-    mg.animating=false;
-    render();
   }
   function showResult(){
     leaveMatchStageMode();
@@ -1661,7 +1686,7 @@ renderAll();
   byId('matchReset').addEventListener('click',()=>{if(online.mode==='host'&&online.roomRef)online.roomRef.update({status:online.roomData?.guestTeam?'ready':'waiting',state:null}).catch(e=>onlineStatus('リセット同期エラー：'+e.message));updateOnlineControls();});
   byId('matchPause').addEventListener('click',()=>{if(!mg||mg.finished||online.mode==='guest')return;stopAuto();mg.paused=true;mg.importantPause=false;byId('matchStatus').textContent='試合を一時停止中です。再開ボタンで続行できます。';byId('matchStatus').className='match-status warn';render();});
   byId('matchResume').addEventListener('click',startAuto);
-  byId('matchDecisionResume').addEventListener('click',startAuto);
+  byId('matchDecisionResume').addEventListener('click',()=>{if(mg&&mg.importantPause&&online.mode==='offline')mg.pendingPitchCommand={pitchType:byId('matchPitchType').value,course:byId('matchPitchCourse').value};startAuto();});
   byId('matchNextPitch').addEventListener('click',()=>{if(!mg||!mg.paused||online.mode==='guest')return;mg.paused=false;mg.importantPause=false;byId('matchDecisionPanel').classList.add('hidden');pitch();if(mg&&!mg.finished)startAuto();});
   byId('matchPitcher').addEventListener('change',()=>{if(mg){mg.pitcherIndex=Number(byId('matchPitcher').value||0);if(mg.half===1)addLog(`投手交代：${currentPitcher()?.name||'新投手'}`);render();}else renderPitcherAbility();});
   byId('matchPitchType').addEventListener('change',renderPitcherAbility);
