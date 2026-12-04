@@ -861,6 +861,7 @@ renderAll();
   const modes={normal:{label:'通常',contact:0,power:0,patience:0},contact:{label:'ミート重視',contact:15,power:-7,patience:0},power:{label:'強振',contact:-13,power:18,patience:-3},patient:{label:'慎重',contact:-3,power:-4,patience:15},aggressive:{label:'積極',contact:4,power:3,patience:-10}};
   function roster(){return window.yosephCurrentTeam?.()||[];}
   function player(id){return window.yosephGetPlayer?.(id)||{id:'cpu',name:'CPU',stats:{contact:55,power:55,eye:55,clutch:50,speed:50,defense:50,arm:50,pitchSpeed:120,control:55,breaking:50}};}
+  function matchPlayer(id,side){const base=player(id);if(base.id!=='ogata'||!mg?.ogataAwakened?.[side]||!base.awakening)return base;return {...base,stats:{...base.stats,...base.awakening},pitchTypes:base.awakeningPitchTypes||base.pitchTypes};}
   function teamName(){return (online.mode==='host'||online.mode==='guest')?(online.hostName||online.roomData?.hostName||'ホストチーム'):(byId('teamName')?.value?.trim()||'マイチーム');}
   function localTeamName(){return byId('teamName')?.value?.trim()||'マイチーム';}
   function stat(p,k,def=50){return Number(p?.stats?.[k]??def);}
@@ -950,7 +951,7 @@ renderAll();
       opponent=online.roomData.guestTeam;
       namesForMatch=[online.roomData.hostName||localTeamName(),online.roomData.guestName||'ゲストチーム'];
     }
-    mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],inningStartBatIndex:[0,0],teams:[team,opponent],teamNames:namesForMatch,pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false,online:online.mode==='host'};
+    mg={inning:1,half:0,outs:0,balls:0,strikes:0,bases:[null,null,null],scores:[0,0],max:Number(byId('matchInnings').value),batIndex:[0,0],inningStartBatIndex:[0,0],teams:[team,opponent],teamNames:namesForMatch,pitcherIndex:Number(byId('matchPitcher').value||0),finished:false,logs:[],stats:[{},{}],extra:false,online:online.mode==='host',ogataAwakened:[false,false],ogataAwakeningTriedKey:null};
     mg.teams.forEach((t,side)=>t.forEach((s,i)=>{mg.stats[side][i]={ab:0,h:0,hr:0,rbi:0,outs:0,pitches:0};}));
     prepareHitAudio();startStadiumAudio();
     enterMatchStageMode();
@@ -1008,8 +1009,8 @@ renderAll();
     }catch(e){console.warn('打撃音を再生できませんでした',e);}
   }
   function addLog(msg){if(!mg)return;mg.logs.unshift(msg);mg.logs=mg.logs.slice(0,35);byId('matchLog').innerHTML=mg.logs.map(x=>`<div>${escapeHtml(x)}</div>`).join('');}
-  function currentBatter(side=mg.half){const idx=mg.batIndex[side]%6;return {idx,p:player(mg.teams[side][idx].playerId)};}
-  function currentPitcher(){if(mg.half===0){const cpu=mg.teams[1];const idx=cpu.findIndex(s=>s.position==='P');return player(cpu[idx>=0?idx:0].playerId);}return player(mg.teams[0][mg.pitcherIndex].playerId);}
+  function currentBatter(side=mg.half){const idx=mg.batIndex[side]%6;return {idx,p:matchPlayer(mg.teams[side][idx].playerId,side)};}
+  function currentPitcher(){const side=1-mg.half;if(side===1){const cpu=mg.teams[1];const idx=cpu.findIndex(s=>s.position==='P');return matchPlayer(cpu[idx>=0?idx:0].playerId,side);}return matchPlayer(mg.teams[0][mg.pitcherIndex].playerId,side);}
   function render(){
     if(!mg)return;
     byId('matchUserScore').textContent=mg.scores[0];byId('matchCpuScore').textContent=mg.scores[1];
@@ -1021,7 +1022,7 @@ renderAll();
     byId('matchBases').innerHTML=`<div class="base-diamond" role="img" aria-label="塁状況：一塁${mg.bases[0]?'走者あり':'空き'}、二塁${mg.bases[1]?'走者あり':'空き'}、三塁${mg.bases[2]?'走者あり':'空き'}"><span class="base-marker first ${mg.bases[0]?'occupied':''}"></span><span class="base-marker second ${mg.bases[1]?'occupied':''}"></span><span class="base-marker third ${mg.bases[2]?'occupied':''}"></span><span class="base-marker home"></span></div>`;
     const occupied=mg.bases.map((runner,i)=>runner!==null&&runner!==undefined?['一塁','二塁','三塁'][i]:null).filter(Boolean);
     const countDots=(count,max,kind)=>'<span class="count-dots">'+Array.from({length:max},(_,i)=>`<i class="count-dot ${kind} ${i<count?'active':''}"></i>`).join('')+'</span>';
-    byId('matchLiveHud').innerHTML=`<div class="live-count"><span class="count-group">B ${countDots(mg.balls,4,'ball')}</span><span class="count-group">S ${countDots(mg.strikes,3,'strike')}</span><span class="count-group">O ${countDots(mg.outs,3,'out')}</span></div><div class="batter-live-ability">打者能力　ミート ${stat(currentBatter().p,'contact')} ／ パワー ${stat(currentBatter().p,'power')} ／ 走力 ${stat(currentBatter().p,'speed')}</div><div class="live-bases">走者：${occupied.length?occupied.join('・'):'なし'}</div>`;
+    byId('matchLiveHud').innerHTML=`<div class="live-count"><span class="count-group">B ${countDots(mg.balls,4,'ball')}</span><span class="count-group">S ${countDots(mg.strikes,3,'strike')}</span><span class="count-group">O ${countDots(mg.outs,3,'out')}</span></div><div class="batter-live-ability">打者能力　ミート ${stat(currentBatter().p,'contact')} ／ パワー ${stat(currentBatter().p,'power')} ／ 走力 ${stat(currentBatter().p,'speed')}${mg.ogataAwakened?.[mg.half]&&currentBatter().p.id==='ogata'?' ／ 覚醒中':''}</div><div class="live-bases">走者：${occupied.length?occupied.join('・'):'なし'}</div>`;
     if(!(online.mode==='guest'&&guestAnimationBusy))window.syncMatchScene?.(mg.half,mg.bases,mg.teams[mg.half][mg.batIndex[mg.half]%6]?.playerId);
     byId('matchNextPitch').disabled=mg.finished||!mg.paused||online.mode==='guest';
     byId('matchPause').disabled=mg.finished||mg.paused||online.mode==='guest';
@@ -1058,7 +1059,7 @@ renderAll();
   function advanceHit(bases,side,batterIdx){
     // 走者を三塁側から順に処理し、走力に応じて追加進塁を判定する。
     let runs=0;const next=[null,null,null];
-    const speedOf=index=>stat(player(mg.teams[side][index]?.playerId),'speed');
+    const speedOf=index=>stat(matchPlayer(mg.teams[side][index]?.playerId,side),'speed');
     const chance=(base,speed)=>clamp(base+(speed-50)*.004,.03,.92);
     const send=(runnerIndex,fromBase,toBase)=>{
       if(runnerIndex===null||runnerIndex===undefined)return;
@@ -1110,13 +1111,13 @@ renderAll();
     // 三塁走者は捕球後にタッチアップして本塁を狙う。
     const third=mg.bases[2];
     if(third!==null&&third!==undefined){
-      const speed=stat(player(mg.teams[side][third]?.playerId),'speed');
+      const speed=stat(matchPlayer(mg.teams[side][third]?.playerId,side),'speed');
       if(Math.random()<clamp(.68+(speed-50)*.003,.48,.88)){
         mg.bases[2]=null;runs++;notes.push('三塁走者がタッチアップで生還');
       }
     }
     const second=mg.bases[1];
-    if(second!==null&&second!==undefined&&Math.random()<clamp(.28+(stat(player(mg.teams[side][second]?.playerId),'speed')-50)*.003,.12,.48)){
+    if(second!==null&&second!==undefined&&Math.random()<clamp(.28+(stat(matchPlayer(mg.teams[side][second]?.playerId,side),'speed')-50)*.003,.12,.48)){
       mg.bases[1]=null;mg.bases[2]=second;notes.push('二塁走者が三塁へタッチアップ');
     }
     for(let i=0;i<runs;i++)scoreRun(side,null);
@@ -1180,10 +1181,10 @@ renderAll();
     if(first!==null&&first!==undefined&&mg.outs<2){
       const defenseSide=1-side,fielders=mg.teams[defenseSide]||[];
       const middle=fielders.filter(slot=>['2B','SS'].includes(String(slot.position||'').toUpperCase()));
-      const middlePlayers=middle.map(slot=>player(slot.playerId));
+      const middlePlayers=middle.map(slot=>matchPlayer(slot.playerId,1-side));
       const middleDefense=middlePlayers.length?middlePlayers.reduce((n,p)=>n+stat(p,'defense'),0)/middlePlayers.length:50;
       const middleArm=middlePlayers.length?middlePlayers.reduce((n,p)=>n+stat(p,'arm'),0)/middlePlayers.length:50;
-      const runnerSpeed=stat(player(mg.teams[side][first]?.playerId),'speed');
+      const runnerSpeed=stat(matchPlayer(mg.teams[side][first]?.playerId,side),'speed');
       const dpChance=clamp(.43+(middleDefense-50)*.003+(middleArm-50)*.002-(batterSpeed-50)*.003-(runnerSpeed-50)*.0015,.12,.72);
       doublePlay=Math.random()<dpChance;
     }
@@ -1287,7 +1288,14 @@ renderAll();
     if(!mg||mg.finished||mg.paused||mg.animating)return;
     mg.animating=true;
     try{
-      const side=mg.half,{idx:batterIdx,p:batter}=currentBatter(side),pitcher=currentPitcher();
+      const side=mg.half,{idx:batterIdx}=currentBatter(side);
+      const awakeningKey=`${mg.inning}-${side}-${batterIdx}`;
+      const baseBatter=player(mg.teams[side][batterIdx].playerId);
+      if(baseBatter.id==='ogata'&&!mg.ogataAwakened?.[side]&&hasScoringThreat()&&mg.ogataAwakeningTriedKey!==awakeningKey){
+        mg.ogataAwakeningTriedKey=awakeningKey;
+        if(Math.random()<0.25){mg.ogataAwakened[side]=true;addLog('尾形が覚醒！この試合中、覚醒能力が続く！');showPlayCall('尾形 覚醒！','home-run');}
+      }
+      const batter=matchPlayer(mg.teams[side][batterIdx].playerId,side),pitcher=currentPitcher();
       const allModes=Object.keys(modes);
       const randomMode=()=>modes[allModes[Math.floor(Math.random()*allModes.length)]];
       const availablePitchTypes=(pitcher.pitchTypes||[]).map(t=>t.id).filter(Boolean);
@@ -1382,8 +1390,8 @@ renderAll();
           window.setMatchCameraMode?.('pitch');
           // 無走者のゴロ性単打では、一塁送球が打者走者に間に合うかを走力・守備力・肩で判定。
           const defenseRoster=mg.teams[side===0?1:0]||[];
-          const defenseAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(player(slot.playerId),'defense'),0)/defenseRoster.length:50;
-          const armAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(player(slot.playerId),'arm'),0)/defenseRoster.length:50;
+          const defenseAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(matchPlayer(slot.playerId,1-side),'defense'),0)/defenseRoster.length:50;
+          const armAverage=defenseRoster.length?defenseRoster.reduce((sum,slot)=>sum+stat(matchPlayer(slot.playerId,1-side),'arm'),0)/defenseRoster.length:50;
           const emptyBases=oldBases.every(r=>r===null||r===undefined);
           const throwOut=grounderHit&&bases===1&&emptyBases&&!fieldingError&&Math.random()<clamp(.18+(defenseAverage-50)*.002+(armAverage-50)*.002-(stat(batter,'speed')-50)*.003,.05,.38);
           let runs=0,resultLabel='';
@@ -1423,7 +1431,7 @@ renderAll();
           const grounder=Math.random()<.52,direction=Math.floor(Math.random()*6),fine=Math.random()<.22;
           const trajectory=grounder?'grounder':Math.random()<.58?'line':'fly';
           const fieldingTeam=mg.teams[side===0?1:0]||[];
-          const averageDefense=fieldingTeam.length?fieldingTeam.reduce((sum,slot)=>sum+stat(player(slot.playerId),'defense'),0)/fieldingTeam.length:50;
+          const averageDefense=fieldingTeam.length?fieldingTeam.reduce((sum,slot)=>sum+stat(matchPlayer(slot.playerId,1-side),'defense'),0)/fieldingTeam.length:50;
           const outChance=clamp(.78+(averageDefense-50)*.003-(stat(batter,'speed')-50)*.004,.55,.94);
           const grounderOut=Math.random()<outChance,kind=grounder?'grounder':'out';
           const catchFailed=!grounder&&!fine&&Math.random()<clamp((1-outChance)*.45,.025,.12);
